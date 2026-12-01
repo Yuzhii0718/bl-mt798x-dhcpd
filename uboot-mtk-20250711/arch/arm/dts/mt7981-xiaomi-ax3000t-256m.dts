@@ -35,8 +35,8 @@
 		};
 
 		layout@1 {
-			label = "immortalwrt-112m";
-			// mtd layout for immortalwrt/openwrt 112M ubi firmware
+			label = "immortalwrt-230m";
+			// mtd layout for immortalwrt/openwrt 230M ubi firmware
 			mtdids = "nmbm0=nmbm0";
 			mtdparts = "nmbm0:1024k(bl2),256k(Nvram),256k(Bdata),2048k(factory),2048k(fip),256k(crash),256k(crash_log),235520k(ubi),256k(KF)";
 		};
