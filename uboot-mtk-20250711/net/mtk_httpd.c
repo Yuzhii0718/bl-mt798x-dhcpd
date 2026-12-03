@@ -380,7 +380,7 @@ static void httpd_print_upload_speed(u32 size, u32 start_time)
 
 static bool httpd_is_poll_uri(const char *uri)
 {
-	return !strcmp(uri, "/console/poll");
+	return !strcmp(uri, "/console/poll") || !strcmp(uri, "/logs/poll");
 }
 
 static int httpd_recv_hdr(struct httpd_instance *inst,

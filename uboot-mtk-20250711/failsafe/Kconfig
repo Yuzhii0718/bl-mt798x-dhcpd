@@ -32,6 +32,16 @@ config WEBUI_FAILSAFE_UI_GL
 
 endchoice
 
+config WEBUI_FAILSAFE_LOG
+	bool "Enable failsafe operation log"
+	default y
+	depends on WEBUI_FAILSAFE_UI_BOOTSTRAP
+	help
+	  Enable the shared failsafe operation log backend and HTTP API. The
+	  bounded event buffer records actions and HTML page requests in RAM.
+	  A theme must provide its own UI integration; the Bootstrap theme
+	  currently supports this option.
+
 config WEBUI_FAILSAFE_BUILD_VARIANT
 	string "Failsafe build variant tag"
 	default ""
