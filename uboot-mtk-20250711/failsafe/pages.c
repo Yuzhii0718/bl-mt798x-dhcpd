@@ -67,6 +67,10 @@ static const struct failsafe_resource failsafe_resources[] = {
 	{ "/favicon.svg", &picture_handler },
 	{ "/theme.js", &js_handler },
 #endif
+#if IS_ENABLED(CONFIG_WEBUI_FAILSAFE_LOG) && IS_ENABLED(CONFIG_WEBUI_FAILSAFE_UI_BOOTSTRAP)
+	{ "/logs.css", &css_handler },
+	{ "/logs_js.js", &js_handler },
+#endif
 };
 
 static const struct failsafe_page failsafe_pages[] = {
@@ -185,8 +189,12 @@ void failsafe_register_pages(struct httpd_instance *inst)
 			failsafe_pages[i].register_handlers(inst);
 	}
 
-	/* Entry points, non-page resources and misc endpoints.  This also
-	 * installs the "" catch-all handler, so it must come last. */
+#if IS_ENABLED(CONFIG_WEBUI_FAILSAFE_LOG)
+	failsafe_log_register_handlers(inst);
+#endif
+
+	/* Entry points and misc endpoints.  This also installs the ""
+	 * catch-all handler, so it must come last. */
 	misc_register_handlers(inst);
 
 	httpd_register_uri_handler(inst, "/ui/pages", &pages_handler, NULL);

@@ -1164,14 +1164,27 @@ function updateNavVisibility(navId) {
  */
 async function applyNavVisibility() {
     let pages = null;
+    let logsEnabled = false;
 
     try {
         const response = await fetch("/ui/pages", { cache: "no-store" });
         if (response.ok) {
             const data = await response.json();
             if (Array.isArray(data.pages)) pages = data.pages;
+            logsEnabled = data.logs === true;
         }
     } catch { /* fall back to probing */ }
+
+    if (logsEnabled) {
+        try {
+            await loadLogAssets();
+        } catch (error) {
+            console.error("Failed to load failsafe logs:", error);
+        }
+    }
+
+    const logsButton = document.getElementById("logs_toggle");
+    if (logsButton) logsButton.hidden = !logsEnabled;
 
     for (const navLink of document.querySelectorAll("#sidebar [data-nav-id]")) {
         const navId = navLink.getAttribute("data-nav-id");
@@ -1184,6 +1197,39 @@ async function applyNavVisibility() {
             updateNavVisibility(navId);
         }
     }
+}
+
+function loadLogAssets() {
+    if (APP_STATE.logs) return Promise.resolve();
+    if (APP_STATE.logAssetsPromise) return APP_STATE.logAssetsPromise;
+
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href = "/logs.css";
+
+    const script = document.createElement("script");
+    script.src = "/logs_js.js";
+
+    APP_STATE.logAssetsPromise = Promise.all([
+        new Promise((resolve, reject) => {
+            stylesheet.onload = resolve;
+            stylesheet.onerror = () => reject(new Error("Unable to load logs.css"));
+        }),
+        new Promise((resolve, reject) => {
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Unable to load logs_js.js"));
+        })
+    ]).then(() => {
+        if (!APP_STATE.logs) throw new Error("Log module did not initialize");
+    }).catch((error) => {
+        stylesheet.remove();
+        script.remove();
+        APP_STATE.logAssetsPromise = null;
+        throw error;
+    });
+
+    document.head.append(stylesheet, script);
+    return APP_STATE.logAssetsPromise;
 }
 
 // Legacy wrapper functions for backward compatibility
@@ -1631,6 +1677,13 @@ function getNowYYYYMMDD() {
     const month = String(now.getMonth() + 1).padStart(2, "0");
     const day   = String(now.getDate()).padStart(2, "0");
     return `${year}${month}${day}`;
+}
+
+function getNowYYYYMMDDHHMM() {
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+        `${pad(now.getHours())}${pad(now.getMinutes())}`;
 }
 
 function makeBackupDownloadName(originalName) {

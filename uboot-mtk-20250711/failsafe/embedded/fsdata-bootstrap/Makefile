@@ -85,6 +85,10 @@ obj-y += style.o
 FILE_style.o := .min/style.css.gz
 FSPATH_style.o := style.css
 
+obj-$(CONFIG_WEBUI_FAILSAFE_LOG) += logs.o
+FILE_logs.o := .min/logs.css.gz
+FSPATH_logs.o := logs.css
+
 obj-$(CONFIG_WEBUI_FAILSAFE_BACKUP) += backup_js.o
 FILE_backup_js.o := .min/backup_js.js.gz
 FSPATH_backup_js.o := backup_js.js
@@ -108,6 +112,10 @@ FSPATH_i18n.o := i18n.js
 obj-y += main.o
 FILE_main.o := .min/main.js.gz
 FSPATH_main.o := main.js
+
+obj-$(CONFIG_WEBUI_FAILSAFE_LOG) += logs_js.o
+FILE_logs_js.o := .min/logs_js.js.gz
+FSPATH_logs_js.o := logs_js.js
 
 obj-$(CONFIG_WEBUI_FAILSAFE_ENV) += settings_js.o
 FILE_settings_js.o := .min/settings_js.js.gz
