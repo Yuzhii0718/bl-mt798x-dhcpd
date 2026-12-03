@@ -713,8 +713,8 @@ io_err:
 #ifdef CONFIG_WEBUI_FAILSAFE_BACKUP
 void backup_register_handlers(struct httpd_instance *inst)
 {
-	httpd_register_uri_handler(inst, "/backup.html", &html_handler, NULL);
-	httpd_register_uri_handler(inst, "/backup_js.js", &js_handler, NULL);
+	/* The page and its script are registered by the page inventory
+	 * (failsafe/pages.c); this module only owns the endpoints. */
 	httpd_register_uri_handler(inst, "/backup/info", &backupinfo_handler, NULL);
 	httpd_register_uri_handler(inst, "/backup/main", &backup_handler, NULL);
 }

@@ -187,6 +187,20 @@ void ubi_backup_handler(enum httpd_uri_handler_status status,
 #endif
 
 /* ------------------------------------------------------------------ */
+/*  Page inventory (pages.c)                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * failsafe_register_pages() - register the pages of the Web UI
+ * @inst: HTTP instance to register the URI handlers on
+ *
+ * Registers every page listed in failsafe_pages[] (its HTML resource and
+ * its page script, if any) plus GET /ui/pages, which reports the page ids
+ * to the Web UI.  See failsafe/pages.c for the table itself.
+ */
+void failsafe_register_pages(struct httpd_instance *inst);
+
+/* ------------------------------------------------------------------ */
 /*  Module registration functions                                      */
 /* ------------------------------------------------------------------ */
 

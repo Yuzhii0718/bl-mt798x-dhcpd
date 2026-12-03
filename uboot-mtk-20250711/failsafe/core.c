@@ -116,27 +116,9 @@ int start_web_failsafe(void)
 		return -1;
 	}
 
-	/* Register handlers from each module */
-	misc_register_handlers(inst);
-	upgrade_register_handlers(inst);
-#ifdef CONFIG_WEBUI_FAILSAFE_BACKUP
-	backup_register_handlers(inst);
-#endif
-#ifdef CONFIG_WEBUI_FAILSAFE_FLASH
-	flash_register_handlers(inst);
-#endif
-#ifdef CONFIG_WEBUI_FAILSAFE_ENV
-	env_register_handlers(inst);
-#endif
-#ifdef CONFIG_WEBUI_FAILSAFE_UI_BOOTSTRAP
-	theme_register_handlers(inst);
-#endif
-#ifdef CONFIG_WEBUI_FAILSAFE_UBI
-	ubi_register_handlers(inst);
-#endif
-#ifdef CONFIG_WEBUI_FAILSAFE_CONSOLE
-	console_register_handlers(inst);
-#endif
+	/* Register pages and their module endpoints from the page inventory
+	 * (failsafe/pages.c); this also installs the misc entry points. */
+	failsafe_register_pages(inst);
 
 #ifdef CONFIG_MTK_TELNETD
 	if (IS_ENABLED(CONFIG_MTK_TELNETD)) {
