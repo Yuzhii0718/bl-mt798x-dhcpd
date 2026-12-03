@@ -22,11 +22,11 @@
 #include <failsafe/helpers.h>
 
 #define FAILSAFE_LOG_CAPACITY		64
-#define FAILSAFE_LOG_MESSAGE_SIZE	96
+#define FAILSAFE_LOG_MESSAGE_SIZE	160
 #define FAILSAFE_LOG_MODULE_SIZE	16
 #define FAILSAFE_LOG_EVENT_SIZE		24
 #define FAILSAFE_LOG_API_LIMIT		24
-#define FAILSAFE_LOG_JSON_SIZE		(28 * 1024)
+#define FAILSAFE_LOG_JSON_SIZE		(40 * 1024)
 
 struct failsafe_log_entry {
 	u32 sequence;

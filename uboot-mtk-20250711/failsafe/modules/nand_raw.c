@@ -12,6 +12,7 @@
 #include <linux/string.h>
 #include <mtd/mtd-abi.h>
 #include <failsafe/nand_raw.h>
+#include <failsafe/internal.h>
 
 #ifdef CONFIG_MTD
 
@@ -164,6 +165,14 @@ int nand_raw_write_pages(struct mtd_info *mtd, u64 page_start, u64 page_count,
 	if (written_size)
 		*written_size = offset;
 
+	if (ret)
+		failsafe_log(FAILSAFE_LOG_ERROR, "nand_raw", "write.failed",
+			     "Raw NAND write failed at page %llu (code %d)",
+			     (unsigned long long)page_start, ret);
+	else
+		failsafe_log(FAILSAFE_LOG_SUCCESS, "nand_raw", "write.completed",
+			     "Raw NAND write completed: %zu bytes", offset);
+
 	return ret;
 }
 
@@ -205,12 +214,18 @@ int nand_raw_erase_blocks(struct mtd_info *mtd, u64 page_start, u64 page_count)
 
 		ret = mtd_erase(mtd, &ei);
 		if (ret) {
+			failsafe_log(FAILSAFE_LOG_ERROR, "nand_raw", "erase.failed",
+				     "Raw NAND erase failed at 0x%llx (code %d)",
+				     (unsigned long long)blk, ret);
 			printf("nand_raw_erase: block 0x%llx erase failed (%d)\n",
 			       (unsigned long long)blk, ret);
 			return ret;
 		}
 	}
 
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "nand_raw", "erase.completed",
+		     "Raw NAND erase completed (%llu blocks)",
+		     (unsigned long long)page_count);
 	return 0;
 }
 

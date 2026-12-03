@@ -730,6 +730,10 @@ void flash_handler(enum httpd_uri_handler_status status,
 		if (ret)
 			goto io_err;
 
+		failsafe_log(FAILSAFE_LOG_SUCCESS, "flash", "write.completed",
+			     "Wrote %s at 0x%llx (%zu bytes)",
+			     target_name[0] ? target_name : "default",
+			     (unsigned long long)start, len);
 		json = malloc(96);
 		if (!json)
 			goto oom;
@@ -847,6 +851,11 @@ void flash_handler(enum httpd_uri_handler_status status,
 		if (ret)
 			goto io_err;
 
+		failsafe_log(FAILSAFE_LOG_SUCCESS, "flash", "restore.completed",
+			     "Restored %s 0x%llx-0x%llx (%zu bytes)",
+			     target_name[0] ? target_name : "default",
+			     (unsigned long long)start,
+			     (unsigned long long)end, len);
 		json = malloc(160);
 		if (!json)
 			goto oom;
@@ -917,6 +926,12 @@ void flash_handler(enum httpd_uri_handler_status status,
 		if (ret)
 			goto io_err;
 
+		failsafe_log(FAILSAFE_LOG_SUCCESS, "flash", "erase.completed",
+			     "Erased %s 0x%llx-0x%llx (%llu bytes)",
+			     target_name[0] ? target_name : "default",
+			     (unsigned long long)start,
+			     (unsigned long long)end,
+			     (unsigned long long)len);
 		json = malloc(160);
 		if (!json)
 			goto oom;
@@ -930,22 +945,37 @@ void flash_handler(enum httpd_uri_handler_status status,
 	}
 
 bad_req:
+	failsafe_log(FAILSAFE_LOG_WARN, "flash", "operation.rejected",
+		     "Flash %s request rejected for %s", op,
+		     target_name[0] ? target_name : "unknown target");
 	failsafe_http_reply_json(response, 400,
 		"{\"ok\":false,\"error\":\"bad_request\"}\n");
 	return;
 bad_target:
+	failsafe_log(FAILSAFE_LOG_WARN, "flash", "target.open_failed",
+		     "Flash %s target %s unavailable", op,
+		     target_name[0] ? target_name : "unknown target");
 	failsafe_http_reply_json(response, 404,
 		"{\"ok\":false,\"error\":\"target_not_found\"}\n");
 	return;
 bad_range:
+	failsafe_log(FAILSAFE_LOG_WARN, "flash", "range.rejected",
+		     "Flash %s range rejected for %s", op,
+		     target_name[0] ? target_name : "unknown target");
 	failsafe_http_reply_json(response, 400,
 		"{\"ok\":false,\"error\":\"bad_range\"}\n");
 	return;
 oom:
+	failsafe_log(FAILSAFE_LOG_ERROR, "flash", "operation.no_memory",
+		     "Flash %s could not allocate memory", op);
 	failsafe_http_reply_json(response, 500,
 		"{\"ok\":false,\"error\":\"oom\"}\n");
 	return;
 io_err:
+	failsafe_log(FAILSAFE_LOG_ERROR, "flash", "operation.failed",
+		     "Flash %s %s at 0x%llx failed (code %d)", op,
+		     target_name[0] ? target_name : "unknown",
+		     (unsigned long long)start, ret);
 	failsafe_http_reply_json(response, 500,
 		"{\"ok\":false,\"error\":\"io\"}\n");
 	return;

@@ -502,6 +502,8 @@ void backup_handler(enum httpd_uri_handler_status status,
 				st->mtd = NULL;
 				free(st->buf);
 				free(st);
+				failsafe_log(FAILSAFE_LOG_ERROR, "backup", "backup.rejected",
+					     "Raw backup mode requires a NAND device");
 				failsafe_http_reply_text(response, 400,
 					"raw mode requires NAND device");
 				return;
@@ -589,6 +591,10 @@ void backup_handler(enum httpd_uri_handler_status status,
 			(unsigned long long)st->total,
 			st->filename);
 
+		failsafe_log(FAILSAFE_LOG_INFO, "backup", "backup.started",
+			     "Backup started: %s (0x%llx-0x%llx, %s)",
+			     target_name, (unsigned long long)st->start,
+			     (unsigned long long)st->end, st->filename);
 		response->session_data = st;
 		response->status = HTTP_RESP_CUSTOM;
 		response->data = st->hdr;
@@ -611,6 +617,9 @@ void backup_handler(enum httpd_uri_handler_status status,
 
 		remain = st->total - st->cur;
 		if (!remain) {
+			failsafe_log(FAILSAFE_LOG_SUCCESS, "backup", "backup.completed",
+				     "Backup completed: %llu bytes",
+				     (unsigned long long)st->total);
 			response->status = HTTP_RESP_NONE;
 			return;
 		}
@@ -682,16 +691,22 @@ void backup_handler(enum httpd_uri_handler_status status,
 	return;
 
 bad:
+	failsafe_log(FAILSAFE_LOG_ERROR, "backup", "backup.rejected",
+		     "Backup request rejected: bad request");
 	failsafe_http_reply_text(response, 400, "bad request");
 	return;
 
 bad_target:
+	failsafe_log(FAILSAFE_LOG_ERROR, "backup", "backup.rejected",
+		     "Backup request rejected: target not found");
 	free(st->buf);
 	free(st);
 	failsafe_http_reply_text(response, 404, "target not found");
 	return;
 
 bad_range:
+	failsafe_log(FAILSAFE_LOG_ERROR, "backup", "backup.rejected",
+		     "Backup request rejected: invalid range");
 #ifdef CONFIG_MTD
 	if (st->mtd)
 		put_mtd_device(st->mtd);
@@ -702,10 +717,14 @@ bad_range:
 	return;
 
 oom:
+	failsafe_log(FAILSAFE_LOG_ERROR, "backup", "backup.failed",
+		     "Backup failed: out of memory");
 	failsafe_http_reply_text(response, 500, "no mem");
 	return;
 
 io_err:
+	failsafe_log(FAILSAFE_LOG_ERROR, "backup", "backup.failed",
+		     "Backup failed: I/O error");
 	response->status = HTTP_RESP_NONE;
 	return;
 }

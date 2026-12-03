@@ -123,6 +123,8 @@ static void failsafe_prepare_mtd_layout(void)
 	if (!cur_layout || strcmp(cur_layout, mtd_layout_label) ||
 	    !env_layout || strcmp(env_layout, mtd_layout_label)) {
 		printf("httpd: switching mtd layout: %s\n", mtd_layout_label);
+		failsafe_log(FAILSAFE_LOG_INFO, "upgrade", "mtd.layout.switched",
+			     "Switching MTD layout to %s", mtd_layout_label);
 		env_set("mtd_layout", mtd_layout_label);
 		env_set("mtd_layout_label", mtd_layout_label);
 	}
@@ -167,10 +169,15 @@ static void failsafe_save_mtd_layout(void)
 		return;
 	}
 
-	if (!env_save())
+	if (!env_save()) {
 		printf("httpd: saved mtd layout: %s\n", mtd_layout_label);
-	else
+		failsafe_log(FAILSAFE_LOG_SUCCESS, "upgrade", "mtd.layout.saved",
+			     "MTD layout saved: %s", mtd_layout_label);
+	} else {
 		printf("Warning: failed to save mtd layout env\n");
+		failsafe_log(FAILSAFE_LOG_ERROR, "upgrade", "mtd.layout.save_failed",
+			     "Failed to save MTD layout env");
+	}
 
 	mtd_layout_save_pending = false;
 }
@@ -319,12 +326,17 @@ void upload_handler(enum httpd_uri_handler_status status,
 fail:
 	response->data = failsafe_upgrade_failure(fail_resp,
 						  sizeof(fail_resp), "fail");
+	failsafe_log(FAILSAFE_LOG_ERROR, "upgrade", "image.reject",
+		     "Uploaded image rejected (code %d)",
+		     failsafe_error_code());
 	response->size = strlen(response->data);
 	return;
 
 done:
 	/* Nothing to report for this upload (see GET /last-error). */
 	failsafe_error_reset();
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "upgrade", "image.accepted",
+		     "Image accepted (%zu bytes)", fw->size);
 
 	upload_data_id = upload_id;
 	upload_data = fw->data;
@@ -422,11 +434,25 @@ void result_handler(enum httpd_uri_handler_status status,
 			failsafe_prepare_mtd_layout();
 			mtd_layout_save_pending = mtd_layout_label[0] != '\0';
 #endif
-			if (fw_type == FW_TYPE_INITRD)
+			if (fw_type == FW_TYPE_INITRD) {
 				st->ret = 0;
-			else
+				failsafe_log(FAILSAFE_LOG_INFO, "upgrade",
+					     "ramboot.ready",
+					     "RAM boot image is ready (%zu bytes)",
+					     upload_size);
+			} else {
+				failsafe_log(FAILSAFE_LOG_INFO, "upgrade",
+					     "write.started",
+					     "Writing uploaded image (%zu bytes)",
+					     upload_size);
 				st->ret = failsafe_write_image(upload_data,
 							       upload_size, fw_type);
+				if (st->ret)
+					failsafe_log(FAILSAFE_LOG_ERROR, "upgrade",
+						     "write.failed",
+						     "Image write failed (code %d)",
+						     st->ret);
+			}
 #ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
 			if (st->ret)
 				mtd_layout_save_pending = false;
@@ -438,8 +464,15 @@ void result_handler(enum httpd_uri_handler_status status,
 
 		if (!st->ret) {
 			failsafe_error_reset();
+			failsafe_log(FAILSAFE_LOG_SUCCESS, "upgrade",
+				     "operation.completed",
+				     "Failsafe operation completed");
 			response->data = "success";
 		} else {
+			failsafe_log(FAILSAFE_LOG_ERROR, "upgrade",
+				     "operation.failed",
+				     "Failsafe operation failed (code %d)",
+				     st->ret);
 			response->data = failsafe_upgrade_failure(err_body,
 				sizeof(err_body), "failed");
 		}

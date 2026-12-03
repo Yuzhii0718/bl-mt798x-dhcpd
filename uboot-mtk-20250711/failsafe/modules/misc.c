@@ -405,11 +405,15 @@ void reboot_handler(enum httpd_uri_handler_status status,
 	if (status == HTTP_CB_NEW) {
 		st = calloc(1, sizeof(*st));
 		if (!st) {
+			failsafe_log(FAILSAFE_LOG_ERROR, "system", "reboot.failed",
+				     "Out of memory handling reboot request");
 			response->info.code = 500;
 			return;
 		}
 
 		st->do_reboot = true;
+		failsafe_log(FAILSAFE_LOG_INFO, "system", "reboot.requested",
+			     "Reboot request accepted");
 
 		response->session_data = st;
 		response->status = HTTP_RESP_STD;
@@ -427,8 +431,11 @@ void reboot_handler(enum httpd_uri_handler_status status,
 		 * after the poll loop has exited and the network has been
 		 * halted, i.e. safely outside the TCP callback chain.
 		 */
-		if (reboot_session_take(response))
+		if (reboot_session_take(response)) {
 			reboot_pending = true;
+			failsafe_log(FAILSAFE_LOG_INFO, "system", "reboot.completed",
+				     "Reboot request committed");
+		}
 	}
 }
 
@@ -445,6 +452,9 @@ void reboot_failsafe_handler(enum httpd_uri_handler_status status,
 			ret = env_save();
 
 		if (ret) {
+			failsafe_log(FAILSAFE_LOG_ERROR, "system",
+				     "reboot.failsafe.failed",
+				     "Failed to set failsafe env (code %d)", ret);
 			response->status = HTTP_RESP_STD;
 			response->data = "failsafe env set failed";
 			response->size = strlen(response->data);
@@ -456,11 +466,16 @@ void reboot_failsafe_handler(enum httpd_uri_handler_status status,
 
 		st = calloc(1, sizeof(*st));
 		if (!st) {
+			failsafe_log(FAILSAFE_LOG_ERROR, "system",
+				     "reboot.failsafe.failed",
+				     "Out of memory handling failsafe reboot");
 			response->info.code = 500;
 			return;
 		}
 
 		st->do_reboot = true;
+		failsafe_log(FAILSAFE_LOG_INFO, "system", "reboot.failsafe.requested",
+			     "Reboot-to-failsafe request accepted");
 		response->session_data = st;
 		response->status = HTTP_RESP_STD;
 		response->data = "rebooting to failsafe";
@@ -472,8 +487,12 @@ void reboot_failsafe_handler(enum httpd_uri_handler_status status,
 	}
 
 	if (status == HTTP_CB_CLOSED) {
-		if (reboot_session_take(response))
+		if (reboot_session_take(response)) {
 			reboot_pending = true;
+			failsafe_log(FAILSAFE_LOG_INFO, "system",
+				     "reboot.failsafe.committed",
+				     "Reboot-to-failsafe request committed");
+		}
 	}
 }
 
@@ -486,6 +505,8 @@ void boot_system_handler(enum httpd_uri_handler_status status,
 	if (status == HTTP_CB_NEW) {
 		st = calloc(1, sizeof(*st));
 		if (!st) {
+			failsafe_log(FAILSAFE_LOG_ERROR, "system", "boot.failed",
+				     "Out of memory handling boot request");
 			response->info.code = 500;
 			return;
 		}
@@ -498,6 +519,8 @@ void boot_system_handler(enum httpd_uri_handler_status status,
 		 * callback chain.
 		 */
 		st->do_reboot = true;
+		failsafe_log(FAILSAFE_LOG_INFO, "system", "boot.requested",
+			     "Boot system request accepted");
 
 		response->session_data = st;
 		response->status = HTTP_RESP_STD;
@@ -510,8 +533,11 @@ void boot_system_handler(enum httpd_uri_handler_status status,
 	}
 
 	if (status == HTTP_CB_CLOSED) {
-		if (reboot_session_take(response))
+		if (reboot_session_take(response)) {
 			boot_system_pending = true;
+			failsafe_log(FAILSAFE_LOG_INFO, "system", "boot.committed",
+				     "Boot system request committed");
+		}
 	}
 }
 
@@ -576,8 +602,13 @@ void html_handler(enum httpd_uri_handler_status status,
 	if (status != HTTP_CB_NEW)
 		return;
 
-	if (failsafe_output_file(response, request->urih->uri + 1, "text/html"))
+	if (failsafe_output_file(response, request->urih->uri + 1, "text/html")) {
 		not_found_handler(status, request, response);
+		return;
+	}
+
+	failsafe_log(FAILSAFE_LOG_INFO, "httpd", "html.loaded",
+		     "Served HTML resource %s", request->urih->uri);
 }
 
 /* ------------------------------------------------------------------ */

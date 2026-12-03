@@ -340,6 +340,8 @@ void theme_set_handler(enum httpd_uri_handler_status status,
 	free(color);
 	free(theme);
 	free(dark_variant);
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "theme", "theme.set",
+		     "Theme settings updated");
 	failsafe_http_reply_json(response, 200, "{\"ok\":true}");
 	return;
 
@@ -347,6 +349,8 @@ out_free:
 	free(color);
 	free(theme);
 	free(dark_variant);
+	failsafe_log(FAILSAFE_LOG_ERROR, "theme", "theme.set.failed",
+		     "Theme settings update failed (code %d)", ret);
 	if (ret == -EINVAL) {
 		if (err && !strcmp(err, "bad_color"))
 			failsafe_http_reply_json(response, 400,

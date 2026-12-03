@@ -283,14 +283,19 @@ void env_set_handler(enum httpd_uri_handler_status status,
 	if (!ret)
 		ret = env_save();
 
-	free(name);
-	free(value);
-
 	if (ret) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "environment", "set.failed",
+			     "Set variable '%s' failed (code %d)", name, ret);
+		free(name);
+		free(value);
 		failsafe_http_reply_text(response, 500, "save failed");
 		return;
 	}
 
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "environment", "set.completed",
+		     "Set '%s' (value redacted)", name);
+	free(name);
+	free(value);
 	failsafe_http_reply_text(response, 200, "ok");
 }
 
@@ -322,13 +327,17 @@ void env_unset_handler(enum httpd_uri_handler_status status,
 	if (!ret)
 		ret = env_save();
 
-	free(name);
-
 	if (ret) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "environment", "unset.failed",
+			     "Remove variable '%s' failed (code %d)", name, ret);
+		free(name);
 		failsafe_http_reply_text(response, 500, "save failed");
 		return;
 	}
 
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "environment", "unset.completed",
+		     "Removed variable '%s'", name);
+	free(name);
 	failsafe_http_reply_text(response, 200, "ok");
 }
 
@@ -351,10 +360,14 @@ void env_reset_handler(enum httpd_uri_handler_status status,
 	ret = env_save();
 
 	if (ret) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "environment", "reset.failed",
+			     "Environment reset failed (code %d)", ret);
 		failsafe_http_reply_text(response, 500, "save failed");
 		return;
 	}
 
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "environment", "reset.completed",
+		     "Environment reset to defaults");
 	failsafe_http_reply_text(response, 200, "ok");
 }
 
@@ -386,10 +399,14 @@ void env_restore_handler(enum httpd_uri_handler_status status,
 		ret = env_save();
 
 	if (ret) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "environment", "restore.failed",
+			     "Environment restore failed (code %d)", ret);
 		failsafe_http_reply_text(response, 500, "restore failed");
 		return;
 	}
 
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "environment", "restore.completed",
+		     "Environment restored from upload (%zu bytes)", fw->size);
 	failsafe_http_reply_text(response, 200, "ok");
 }
 
