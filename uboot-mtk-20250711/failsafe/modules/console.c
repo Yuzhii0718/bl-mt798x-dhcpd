@@ -24,6 +24,7 @@
 #include <net/mtk_telnetd.h>
 #endif
 
+#include <failsafe/console.h>
 #include <failsafe/internal.h>
 
 DECLARE_GLOBAL_DATA_PTR;
@@ -41,20 +42,6 @@ bool webconsole_exec_busy;
 bool failsafe_console_is_busy(void)
 {
 	return webconsole_exec_busy;
-}
-
-static const char *failsafe_get_prompt(void)
-{
-	const char *p = env_get("prompt");
-
-	if (p && p[0])
-		return p;
-
-#ifdef CONFIG_SYS_PROMPT
-	return CONFIG_SYS_PROMPT;
-#else
-	return "MTK> ";
-#endif
 }
 
 static int failsafe_webconsole_require_token(struct httpd_request *request,
@@ -326,10 +313,7 @@ void webconsole_exec_handler(enum httpd_uri_handler_status status,
 	memset(cmd, 0, sizeof(cmd));
 	memcpy(cmd, cmdv->data, min((size_t)WEB_CONSOLE_CMD_MAX, cmdv->size));
 
-	was_net = strstr(cmd, "tftp") || strstr(cmd, "ping") ||
-		  strstr(cmd, "dhcp") || strstr(cmd, "bootp") ||
-		  strstr(cmd, "nfs")  || strstr(cmd, "rarp") ||
-		  strstr(cmd, "wget") || strstr(cmd, "tcp");
+	was_net = failsafe_cmd_is_network(cmd);
 
 	/*
 	 * Set a busy flag so a second exec cannot start while one is
@@ -341,13 +325,13 @@ void webconsole_exec_handler(enum httpd_uri_handler_status status,
 
 	/* Echo to console so browser sees what was executed */
 	{
-		const char *prompt = failsafe_get_prompt();
+		const char *prompt = failsafe_console_prompt();
 		size_t plen = prompt ? strlen(prompt) : 0;
 		bool need_space = plen && prompt[plen - 1] != ' ' &&
 				  prompt[plen - 1] != '\t';
 
 		if (!prompt || !prompt[0])
-			prompt = "MTK> ";
+			prompt = failsafe_arch_prompt();
 
 		printf("%s%s%s\n", prompt, need_space ? " " : "", cmd);
 	}
@@ -361,10 +345,10 @@ void webconsole_exec_handler(enum httpd_uri_handler_status status,
 	mtk_tcp_abort_clear();
 
 	{
-		const char *prompt = failsafe_get_prompt();
+		const char *prompt = failsafe_console_prompt();
 
 		if (!prompt || !prompt[0])
-			prompt = "MTK> ";
+			prompt = failsafe_arch_prompt();
 
 		if (prompt[0] != '\n')
 			printf("\n%s", prompt);

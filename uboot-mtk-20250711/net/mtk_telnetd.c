@@ -24,6 +24,7 @@
 #include <net.h>
 #include <net/mtk_tcp.h>
 #include <net/mtk_telnetd.h>
+#include <failsafe/console.h>
 #include <version_string.h>
 #include <vsprintf.h>
 #include <asm/global_data.h>
@@ -202,18 +203,6 @@ static void telnetd_reap_orphan(void)
 /*  3. Protocol layer                                                  */
 /* ================================================================== */
 
-static const char *telnetd_get_prompt(void)
-{
-	const char *p = env_get("prompt");
-	if (p && p[0])
-		return p;
-#ifdef CONFIG_SYS_PROMPT
-	return CONFIG_SYS_PROMPT;
-#else
-	return "MTK> ";
-#endif
-}
-
 static int telnetd_ensure_recording(void)
 {
 	int ret;
@@ -344,14 +333,13 @@ static const char telnet_greeting_prefix[] =
 
 static const char telnet_fallback_text[] =
 	"U-Boot Telnet Console\r\n"
-	"Author: Yuzhii0718\r\n\r\n"
-	"MTK> ";
+	"Author: Yuzhii0718\r\n\r\n";
 
 static size_t telnetd_build_greeting(char *buf, size_t sz)
 {
 	const char *hash = TELNET_GIT_HASH;
 	const char *variant = NULL;
-	const char *prompt = telnetd_get_prompt();
+	const char *prompt = failsafe_console_prompt();
 	bool dirty = !!TELNET_GIT_DIRTY;
 	size_t off = 0;
 	int n;
@@ -622,7 +610,7 @@ static void hist_redraw_line(struct telnetd_pdata *pdata,
 static void hist_prev(struct mtk_tcp_cb_data *cbd,
 		      struct telnetd_pdata *pdata)
 {
-	const char *prompt = telnetd_get_prompt();
+	const char *prompt = failsafe_console_prompt();
 
 	if (pdata->hist_count == 0)
 		return;
@@ -654,7 +642,7 @@ static void hist_prev(struct mtk_tcp_cb_data *cbd,
 static void hist_next(struct mtk_tcp_cb_data *cbd,
 		      struct telnetd_pdata *pdata)
 {
-	const char *prompt = telnetd_get_prompt();
+	const char *prompt = failsafe_console_prompt();
 
 	if (pdata->hist_cur < 0)
 		return;
@@ -910,7 +898,7 @@ static void telnetd_execute(struct mtk_tcp_cb_data *cbd,
 			    const char *cmd)
 {
 	struct telnetd_pdata *pdata = cbd->pdata;
-	const char *prompt = telnetd_get_prompt();
+	const char *prompt = failsafe_console_prompt();
 	struct membuf saved_out;
 	struct membuf private_out;
 	bool use_private = false;
@@ -951,10 +939,7 @@ static void telnetd_execute(struct mtk_tcp_cb_data *cbd,
 	}
 	console_record_reset();
 
-	was_net = strstr(cmd, "tftp") || strstr(cmd, "ping") ||
-		  strstr(cmd, "dhcp") || strstr(cmd, "bootp") ||
-		  strstr(cmd, "nfs")  || strstr(cmd, "rarp") ||
-		  strstr(cmd, "wget") || strstr(cmd, "tcp");
+	was_net = failsafe_cmd_is_network(cmd);
 
 	/*
 	 * Terminate the line the client has just typed (the client echoes
@@ -1086,7 +1071,7 @@ static void telnetd_request_execute(struct mtk_tcp_cb_data *cbd,
 				    const char *cmd)
 {
 	struct telnetd_pdata *pdata = cbd->pdata;
-	const char *prompt = telnetd_get_prompt();
+	const char *prompt = failsafe_console_prompt();
 
 	/* Empty command → just reprint prompt */
 	if (!cmd[0]) {
@@ -1252,7 +1237,7 @@ static bool input_process_byte(struct mtk_tcp_cb_data *cbd,
 
 	/* ---- Ctrl+C: clear line + new prompt ---- */
 	if (c == '\x03') {
-		const char *prompt = telnetd_get_prompt();
+		const char *prompt = failsafe_console_prompt();
 		u32 plen = strlen(prompt);
 
 		line_clear(pdata);
@@ -1474,22 +1459,26 @@ static void telnetd_send_greeting(struct mtk_tcp_cb_data *cbd,
 		free(greeting);
 	}
 
-	/* Fallback: static greeting */
+	/* Fallback: static greeting + the same prompt as the normal path */
 	{
+		const char *prompt = failsafe_console_prompt();
 		size_t nego = sizeof(telnet_iac_nego);
 		size_t text = sizeof(telnet_fallback_text) - 1;
-		char *fb = malloc(nego + text);
+		size_t plen = strlen(prompt);
+		char *fb = malloc(nego + text + plen);
 
 		if (fb) {
 			memcpy(fb, telnet_iac_nego, nego);
 			memcpy(fb + nego, telnet_fallback_text, text);
-			telnetd_emit(cbd, pdata, fb, nego + text);
+			memcpy(fb + nego + text, prompt, plen);
+			telnetd_emit(cbd, pdata, fb, nego + text + plen);
 		} else {
 			/* Last resort: send separately */
 			mtk_tcp_send_data(cbd->conn, telnet_iac_nego,
 					 sizeof(telnet_iac_nego));
 			mtk_tcp_send_data(cbd->conn, telnet_fallback_text,
 					 sizeof(telnet_fallback_text) - 1);
+			mtk_tcp_send_data(cbd->conn, prompt, plen);
 			telnetd_oq_purge(pdata);
 			pdata->outbuf = NULL;
 			pdata->outbuf_len = 0;
