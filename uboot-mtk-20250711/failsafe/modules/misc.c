@@ -539,16 +539,15 @@ void index_handler(enum httpd_uri_handler_status status,
 	}
 }
 
-void style_handler(enum httpd_uri_handler_status status,
-			  struct httpd_request *request,
-			  struct httpd_response *response)
+void css_handler(enum httpd_uri_handler_status status,
+		 struct httpd_request *request,
+		 struct httpd_response *response)
 {
-	if (status == HTTP_CB_NEW) {
-		if (failsafe_output_file(response, "style.css", "text/css")) {
-			not_found_handler(status, request, response);
-			return;
-		}
-	}
+	if (status != HTTP_CB_NEW)
+		return;
+
+	if (failsafe_output_file(response, request->urih->uri + 1, "text/css"))
+		not_found_handler(status, request, response);
 }
 
 /*

@@ -59,7 +59,7 @@ struct failsafe_resource {
 };
 
 static const struct failsafe_resource failsafe_resources[] = {
-	{ "/style.css", &style_handler },
+	{ "/style.css", &css_handler },
 #ifdef CONFIG_WEBUI_FAILSAFE_I18N
 	{ "/i18n.js", &js_handler },
 #endif

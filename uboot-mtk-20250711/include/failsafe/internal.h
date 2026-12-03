@@ -64,7 +64,7 @@ void not_found_handler(enum httpd_uri_handler_status status,
 void index_handler(enum httpd_uri_handler_status status,
 	struct httpd_request *request,
 	struct httpd_response *response);
-void style_handler(enum httpd_uri_handler_status status,
+void css_handler(enum httpd_uri_handler_status status,
 	struct httpd_request *request,
 	struct httpd_response *response);
 void js_handler(enum httpd_uri_handler_status status,
