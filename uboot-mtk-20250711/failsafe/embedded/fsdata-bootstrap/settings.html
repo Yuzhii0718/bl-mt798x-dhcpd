@@ -152,8 +152,8 @@
 
 						<section class="settings-section">
 							<h2 class="settings-heading" data-i18n="settings.section.telnet">Telnet</h2>
-							<div class="form-row form-row-2">
-								<div class="field">
+							<div class="telnet-settings">
+								<div class="field telnet-setting-card">
 									<label for="set_telnet_enable" data-i18n="settings.telnet.enable">Enabled:</label>
 									<select id="set_telnet_enable" class="field-control" data-env="telnet_enable" data-type="bool">
 										<option value="" data-i18n="settings.value.default">Default</option>
@@ -161,7 +161,7 @@
 										<option value="0" data-i18n="settings.value.off">Off</option>
 									</select>
 								</div>
-								<div class="field">
+								<div class="field telnet-setting-card">
 									<label for="set_telnet_port" data-i18n="settings.telnet.port">Port:</label>
 									<input id="set_telnet_port" class="field-control" type="number" min="1" max="65535"
 										data-env="telnet_port" placeholder="23">

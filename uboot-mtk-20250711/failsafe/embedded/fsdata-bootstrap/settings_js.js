@@ -47,6 +47,8 @@
             const value = envMap[name];
             node.value = value === undefined ? "" : value;
         }
+        for (const select of document.querySelectorAll("[data-switch-control]"))
+            updateSettingSwitch(select);
     }
 
     function snapshotCurrentValues() {
@@ -201,6 +203,90 @@
         });
     }
 
+    function updateSettingSwitch(select) {
+        const group = select.nextElementSibling;
+        if (!group || !group.classList.contains("setting-switch")) return;
+
+        const options = Array.from(group.querySelectorAll('[role="radio"]'));
+        let selectedIndex = options.findIndex((option) =>
+            option.dataset.value === select.value);
+        if (selectedIndex < 0)
+            selectedIndex = Math.max(0, Array.from(select.options)
+                .findIndex((option) => option.value === ""));
+
+        group.dataset.value = select.value;
+        group.style.setProperty("--switch-index", String(selectedIndex));
+        options.forEach((option, index) => {
+            const selected = index === selectedIndex;
+            option.setAttribute("aria-checked", String(selected));
+            option.tabIndex = selected ? 0 : -1;
+        });
+    }
+
+    function buildSettingSwitches() {
+        for (const select of document.querySelectorAll(
+            'select[data-type="bool"], #settings_dark_variant')) {
+            if (select.dataset.switchControl === "1") continue;
+
+            const field = select.closest(".field, .control-row");
+            const label = field && field.querySelector("label, [data-i18n]");
+            if (!field || !label) continue;
+
+            const group = document.createElement("div");
+            group.className = "setting-switch";
+            group.setAttribute("role", "radiogroup");
+            group.dataset.optionCount = String(select.options.length);
+            if (!label.id) label.id = `${select.id}_label`;
+            group.setAttribute("aria-labelledby", label.id);
+
+            for (const option of select.options) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "setting-switch-option";
+                button.setAttribute("role", "radio");
+                button.dataset.value = option.value;
+                const translationKey = option.getAttribute("data-i18n");
+                if (translationKey) button.setAttribute("data-i18n", translationKey);
+                button.textContent = option.textContent;
+                button.addEventListener("click", () => {
+                    select.value = option.value;
+                    select.dispatchEvent(new Event("change", { bubbles: true }));
+                    updateSettingSwitch(select);
+                });
+                button.addEventListener("keydown", (event) => {
+                    const current = Array.from(group.querySelectorAll('[role="radio"]'))
+                        .indexOf(button);
+                    let next = current;
+                    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+                        next = (current + 1) % select.options.length;
+                    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+                        next = (current + select.options.length - 1) % select.options.length;
+                    else if (event.key === "Home")
+                        next = 0;
+                    else if (event.key === "End")
+                        next = select.options.length - 1;
+                    else
+                        return;
+
+                    event.preventDefault();
+                    const nextButton = group.querySelectorAll('[role="radio"]')[next];
+                    nextButton.focus();
+                    nextButton.click();
+                });
+                group.appendChild(button);
+            }
+
+            field.classList.add(field.classList.contains("field")
+                ? "setting-field"
+                : "setting-control-row");
+            select.dataset.switchControl = "1";
+            select.hidden = true;
+            select.after(group);
+            select.addEventListener("change", () => updateSettingSwitch(select));
+            updateSettingSwitch(select);
+        }
+    }
+
     async function refresh() {
         setStatus(t("env.status.loading", "Loading..."));
         try {
@@ -289,6 +375,7 @@
     function init() {
         buildAccentControls();
         bindDarkVariantControl();
+        buildSettingSwitches();
         bindNetworkSync();
         bindMtdLayoutChange();
         refresh();

@@ -464,6 +464,15 @@ body {
     background-color: var(--panel-strong);
 }
 
+.control-row select,
+select.field-control {
+    transition: none;
+}
+
+html.theme-transition select {
+    transition: none !important;
+}
+
 .control-row select:focus-visible {
     border-color: rgba(var(--primary-rgb), 0.60);
     box-shadow: var(--focus-ring);
@@ -1774,6 +1783,142 @@ html[data-theme="dark"] .console-output {
     box-shadow: var(--shadow-sm);
 }
 
+.setting-field {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 220px);
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.setting-field label {
+    margin-top: 0;
+    overflow-wrap: anywhere;
+}
+
+.setting-field .setting-switch {
+    grid-column: 2;
+}
+
+.setting-control-row {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 220px);
+    gap: 8px 12px;
+    color: var(--text);
+    font-size: 0.85rem;
+}
+
+.setting-control-row .setting-switch {
+    grid-column: 2;
+}
+
+.setting-control-row > [data-i18n] {
+    overflow-wrap: anywhere;
+}
+
+.telnet-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.telnet-setting-card {
+    align-content: start;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.telnet-setting-card label {
+    margin-top: 0;
+}
+
+.telnet-setting-card.setting-field {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.telnet-setting-card.setting-field .setting-switch {
+    grid-column: 1;
+}
+
+.setting-switch {
+    --switch-index: 0;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    width: 100%;
+    min-height: 40px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) inset;
+}
+
+.setting-switch::before {
+    position: absolute;
+    z-index: -1;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #64748b, #475569);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.20);
+    content: "";
+    transform: translateX(calc(var(--switch-index) * 100%));
+    transition: transform 180ms var(--ease-out), background 160ms ease-out;
+    will-change: transform;
+}
+
+.setting-switch[data-option-count="2"]::before {
+    width: calc((100% - 8px) / 2);
+}
+
+.setting-switch[data-option-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.setting-switch[data-value="1"]::before {
+    background: linear-gradient(180deg, #22c55e, #15803d);
+}
+
+.setting-switch[data-value="0"]::before {
+    background: linear-gradient(180deg, #f87171, #dc2626);
+}
+
+.setting-switch-option {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    padding: 5px 2px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.15;
+    cursor: pointer;
+    transition: color 120ms ease-out;
+}
+
+.setting-switch-option[aria-checked="true"] {
+    color: #fff;
+}
+
+.setting-switch-option:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.field-control[hidden] {
+    display: none;
+}
+
 .settings-heading {
     margin: 0 0 4px;
     font-size: 0.9rem;
@@ -2450,4 +2595,20 @@ body[data-page="settings"] .upload-hero {
 .help-modal-info a:focus-visible {
     text-decoration: underline;
     outline: none;
+}
+
+@media (max-width: 600px) {
+    .telnet-settings {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .setting-field,
+    .setting-control-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .setting-field .setting-switch,
+    .setting-control-row .setting-switch {
+        grid-column: 1;
+    }
 }
