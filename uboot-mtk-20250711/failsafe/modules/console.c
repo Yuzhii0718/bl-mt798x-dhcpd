@@ -31,7 +31,16 @@ DECLARE_GLOBAL_DATA_PTR;
 
 #define WEB_CONSOLE_CMD_MAX		256
 #define WEB_CONSOLE_POLL_MAX	8192
+/*
+ * ARM boards have enough heap for a larger recording buffer; keep the
+ * original 32 KiB on other architectures (e.g. MTMIPS) with a tighter
+ * U-Boot malloc area.
+ */
+#ifdef CONFIG_ARM
+#define WEB_CONSOLE_EXEC_BUF_SIZE	65536
+#else
 #define WEB_CONSOLE_EXEC_BUF_SIZE	32768
+#endif
 
 bool webconsole_exec_busy;
 
@@ -97,8 +106,8 @@ int failsafe_webconsole_ensure_recording(void)
 
 	/*
 	 * The stock CONSOLE_RECORD_OUT_SIZE (0x400 = 1 KiB) is too small
-	 * for command output (e.g. "help").  Upgrade to a 32 KiB buffer so
-	 * output is not truncated.
+	 * for command output (e.g. "help").  Upgrade to WEB_CONSOLE_EXEC_BUF_SIZE
+	 * (64 KiB on ARM, 32 KiB elsewhere) so output is not truncated.
 	 */
 	if (membuf_size((struct membuf *)&gd->console_out) <
 	    WEB_CONSOLE_EXEC_BUF_SIZE) {
@@ -232,6 +241,109 @@ void webconsole_poll_handler(enum httpd_uri_handler_status status,
 		membuf_avail(&gd->console_out),
 		(gd->flags & GD_FLG_RECORD_OVF) ? "true" : "false",
 		webconsole_exec_busy ? "true" : "false");
+	free(esc);
+
+	response->data = json;
+	response->size = strlen(json);
+	response->session_data = json;
+}
+
+/*
+ * Non-destructive snapshot of the console recording buffer for log export.
+ *
+ * /console/poll deliberately drains gd->console_out so the web console can
+ * stream progress live.  Export must not steal those bytes from the console
+ * page, so drain a local copy of the membuf control struct instead: the real
+ * ring buffer is left untouched and both consumers see the same output.
+ */
+void webconsole_snapshot_handler(enum httpd_uri_handler_status status,
+	struct httpd_request *request,
+	struct httpd_response *response)
+{
+	struct membuf snapshot;
+	char *chunk = NULL, *esc = NULL, *json = NULL;
+	char *raw;
+	int avail, len, total = 0;
+	size_t esc_sz, json_sz;
+
+	if (status == HTTP_CB_CLOSED) {
+		failsafe_free_session(status, response);
+		return;
+	}
+
+	if (status != HTTP_CB_NEW)
+		return;
+
+	response->status = HTTP_RESP_STD;
+	response->info.code = 200;
+	response->info.connection_close = 1;
+	response->info.content_type = "application/json";
+
+	if (!request || request->method != HTTP_POST) {
+		response->info.code = 405;
+		response->data = "{\"error\":\"method\"}\n";
+		response->size = strlen(response->data);
+		return;
+	}
+
+	if (failsafe_webconsole_require_token(request, response))
+		return;
+
+	if (failsafe_webconsole_ensure_recording()) {
+		response->info.code = 503;
+		response->data = "{\"error\":\"no_console\"}\n";
+		response->size = strlen(response->data);
+		return;
+	}
+
+	/* Copy only the control struct; the bytes themselves stay in place. */
+	snapshot = gd->console_out;
+	avail = membuf_avail(&snapshot);
+
+	chunk = malloc(avail + 1);
+	if (!chunk) {
+		response->info.code = 500;
+		response->data = "{\"error\":\"oom\"}\n";
+		response->size = strlen(response->data);
+		return;
+	}
+
+	/* Two membuf_getraw() calls at most cover a wrapped ring buffer. */
+	while (total < avail) {
+		len = membuf_getraw(&snapshot, avail - total, true, &raw);
+		if (len <= 0)
+			break;
+		memcpy(chunk + total, raw, len);
+		total += len;
+	}
+	chunk[total] = '\0';
+
+	/* json_escape() may expand ESC/BS to six bytes (\u00XX). */
+	esc_sz = (size_t)total * 6 + 128;
+	esc = malloc(esc_sz);
+	if (!esc) {
+		free(chunk);
+		response->info.code = 500;
+		response->data = "{\"error\":\"oom\"}\n";
+		response->size = strlen(response->data);
+		return;
+	}
+	json_escape(esc, esc_sz, chunk);
+	free(chunk);
+
+	json_sz = strlen(esc) + 160;
+	json = malloc(json_sz);
+	if (!json) {
+		free(esc);
+		response->info.code = 500;
+		response->data = "{\"error\":\"oom\"}\n";
+		response->size = strlen(response->data);
+		return;
+	}
+
+	snprintf(json, json_sz,
+		 "{\"data\":\"%s\",\"bytes\":%d,\"overflow\":%s}\n",
+		 esc, total, (gd->flags & GD_FLG_RECORD_OVF) ? "true" : "false");
 	free(esc);
 
 	response->data = json;
@@ -527,6 +639,7 @@ void console_register_handlers(struct httpd_instance *inst)
 	httpd_register_uri_handler(inst, "/console.html", &html_handler, NULL);
 	httpd_register_uri_handler(inst, "/console_js.js", &js_handler, NULL);
 	httpd_register_uri_handler(inst, "/console/poll", &webconsole_poll_handler, NULL);
+	httpd_register_uri_handler(inst, "/console/snapshot", &webconsole_snapshot_handler, NULL);
 	httpd_register_uri_handler(inst, "/console/exec", &webconsole_exec_handler, NULL);
 	httpd_register_uri_handler(inst, "/console/abort", &webconsole_abort_handler, NULL);
 	httpd_register_uri_handler(inst, "/console/clear", &webconsole_clear_handler, NULL);
