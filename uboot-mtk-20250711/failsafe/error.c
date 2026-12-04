@@ -6,10 +6,11 @@
  */
 
 #include <errno.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <vsprintf.h>
 #include <failsafe/error.h>
+#include <failsafe/internal.h>
+#include <failsafe/cprint.h>
 
 static char failsafe_err_msg[FAILSAFE_ERROR_MSG_SIZE];
 static int failsafe_err_code;
@@ -30,7 +31,9 @@ int failsafe_error(int code, const char *fmt, ...)
 
 	failsafe_err_code = code;
 
-	printf("Failsafe: %s (code %d)\n", failsafe_err_msg, code);
+	failsafe_log(FAILSAFE_LOG_ERROR, "failsafe", "error.recorded",
+		     "%s (code %d)", failsafe_err_msg, code);
+	cprintln(ERROR, "Failsafe: %s (code %d)", failsafe_err_msg, code);
 
 	return code;
 }

@@ -36,9 +36,10 @@
  * @code: error code to report (a negative errno)
  * @fmt: printf-style message describing what failed
  *
- * Formats the message, keeps it (with @code) as the last error and prints
- * it on the console the way the subsystem always did - now with the code
- * appended, so a console line and a Web UI report can be matched up:
+ * Formats the message, keeps it (with @code) as the last error, records a
+ * structured failsafe log event when logging is enabled, and prints it on
+ * the console the way the subsystem always did - now with the code appended,
+ * so a console line, event log, and Web UI report can be matched up:
  *
  *     Failsafe: MTD partition 'bl2' not found (code -19)
  *
