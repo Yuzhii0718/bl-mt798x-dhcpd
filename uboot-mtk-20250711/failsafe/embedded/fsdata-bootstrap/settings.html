@@ -70,12 +70,12 @@
 
 						<section class="settings-section" id="set_mtd_section" style="display:none;">
 							<h2 class="settings-heading" data-i18n="settings.section.storage">Storage</h2>
-							<div class="form-row form-row-2">
-								<div class="field">
+							<div class="storage-settings">
+								<div class="field storage-setting-card">
 									<label for="set_mtd_layout" data-i18n="settings.storage.mtd_layout">MTD layout:</label>
 									<select id="set_mtd_layout" class="field-control" data-env="mtd_layout"></select>
 								</div>
-								<div class="field">
+								<div class="field storage-setting-card">
 									<label for="set_mtdparts_fixed" data-i18n="settings.storage.fixed">Fixed mtdparts (mtdparts_fixed):</label>
 									<select id="set_mtdparts_fixed" class="field-control" data-env="mtdparts_fixed" data-type="bool">
 										<option value="" data-i18n="settings.value.default">Default</option>
@@ -83,9 +83,7 @@
 										<option value="0" data-i18n="settings.value.off">Off</option>
 									</select>
 								</div>
-							</div>
-							<div class="form-row">
-								<div class="field">
+								<div class="field storage-setting-card">
 									<label for="set_nmbm_enable" data-i18n="settings.storage.nmbm_enable">NMBM mapping (nmbm_enable):</label>
 									<select id="set_nmbm_enable" class="field-control" data-env="nmbm_enable" data-type="bool">
 										<option value="" data-i18n="settings.value.default">Default</option>
@@ -93,9 +91,7 @@
 										<option value="0" data-i18n="settings.value.off">Off</option>
 									</select>
 								</div>
-							</div>
-							<div class="form-row" id="set_mtd_custom_row">
-								<div class="field">
+								<div class="field storage-setting-card storage-setting-card-wide" id="set_mtd_custom_row">
 									<label for="set_mtd_custom" data-i18n="settings.storage.mtd_custom">Custom mtdparts (mtd_layout_custom):</label>
 									<input id="set_mtd_custom" class="field-control" type="text"
 										data-env="mtd_layout_custom"

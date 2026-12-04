@@ -1813,13 +1813,15 @@ html[data-theme="dark"] .console-output {
     overflow-wrap: anywhere;
 }
 
-.telnet-settings {
+.telnet-settings,
+.storage-settings {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
 }
 
-.telnet-setting-card {
+.telnet-setting-card,
+.storage-setting-card {
     align-content: start;
     min-width: 0;
     padding: 14px;
@@ -1829,16 +1831,23 @@ html[data-theme="dark"] .console-output {
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-.telnet-setting-card label {
+.telnet-setting-card label,
+.storage-setting-card label {
     margin-top: 0;
 }
 
-.telnet-setting-card.setting-field {
+.telnet-setting-card.setting-field,
+.storage-setting-card.setting-field {
     grid-template-columns: minmax(0, 1fr);
 }
 
-.telnet-setting-card.setting-field .setting-switch {
+.telnet-setting-card.setting-field .setting-switch,
+.storage-setting-card.setting-field .setting-switch {
     grid-column: 1;
+}
+
+.storage-setting-card-wide {
+    grid-column: 1 / -1;
 }
 
 .setting-switch {
@@ -2598,8 +2607,13 @@ body[data-page="settings"] .upload-hero {
 }
 
 @media (max-width: 600px) {
-    .telnet-settings {
+    .telnet-settings,
+    .storage-settings {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .storage-setting-card-wide {
+        grid-column: 1;
     }
 
     .setting-field,
