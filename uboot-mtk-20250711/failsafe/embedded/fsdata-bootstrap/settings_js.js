@@ -18,6 +18,10 @@
     const MTD_CUSTOM_ROW_ID = "set_mtd_custom_row";
     const MTD_CUSTOM_LABEL = "custom";
     const MTD_CUSTOM_ENV = "mtd_layout_custom";
+    const GLBTN_KEY_ID = "set_glbtn_key";
+    const GLBTN_OPTIONS_ID = "set_glbtn_options";
+    const GLBTN_DISCOVERY_STATUS_ID = "set_glbtn_discovery_status";
+    const GLBTN_MAX_KEYS = 8;
 
     let lastEnvSnapshot = {};
     let hasMtdCustomLayout = false;
@@ -72,6 +76,124 @@
         const select = document.getElementById(MTD_SELECT_ID);
         if (!select || select.dataset.mtdbound === "1") return;
         select.dataset.mtdbound = "1";
+    }
+
+    function setGlbtnDiscoveryStatus(message) {
+        const status = document.getElementById(GLBTN_DISCOVERY_STATUS_ID);
+        if (!status) return;
+        status.textContent = message || "";
+        status.hidden = !message;
+    }
+
+    function syncGlbtnKey(input, options) {
+        input.value = Array.from(options.querySelectorAll(
+            'input[type="checkbox"]:checked'))
+            .map((checkbox) => checkbox.value)
+            .join(",");
+    }
+
+    async function populateGlbtnButtons() {
+        const input = document.getElementById(GLBTN_KEY_ID);
+        const options = document.getElementById(GLBTN_OPTIONS_ID);
+        const label = document.getElementById("set_glbtn_key_label");
+        if (!input || !options) return;
+
+        options.hidden = true;
+        options.replaceChildren();
+        input.hidden = false;
+        if (label) label.htmlFor = GLBTN_KEY_ID;
+        setGlbtnDiscoveryStatus("");
+
+        try {
+            const response = await fetch("/buttons", {
+                method: "GET",
+                cache: "no-store"
+            });
+            if (!response.ok)
+                throw new Error("HTTP " + response.status);
+
+            const labels = await response.json();
+            if (!Array.isArray(labels) ||
+                labels.some((label) => typeof label !== "string"))
+                throw new Error("Invalid button list");
+
+            const uniqueLabels = [];
+            const seen = new Set();
+            for (const label of labels) {
+                const normalized = label.trim();
+                const key = normalized.toLowerCase();
+                if (!normalized || normalized.includes(",") || seen.has(key))
+                    continue;
+                seen.add(key);
+                uniqueLabels.push(normalized);
+            }
+
+            const selected = new Map();
+            for (const value of (input.value || "").split(",")) {
+                const label = value.trim();
+                if (label && !selected.has(label.toLowerCase()))
+                    selected.set(label.toLowerCase(), label);
+            }
+            const available = new Set(uniqueLabels.map((label) =>
+                label.toLowerCase()));
+            const savedOnly = Array.from(selected.values()).filter((label) =>
+                !available.has(label.toLowerCase()));
+            const allLabels = uniqueLabels.concat(savedOnly);
+
+            if (!allLabels.length) {
+                setGlbtnDiscoveryStatus(
+                    t("settings.glbtn.discovery_empty",
+                        "No device-tree buttons found. Enter labels manually."));
+                return;
+            }
+
+            for (const label of allLabels) {
+                const item = document.createElement("label");
+                item.className = "glbtn-option";
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.value = label;
+                checkbox.checked = selected.has(label.toLowerCase());
+                checkbox.addEventListener("change", () => {
+                    if (checkbox.checked) {
+                        const checked = Array.from(options.querySelectorAll(
+                            'input[type="checkbox"]:checked'));
+                        const includesReset = checked.some((option) =>
+                            option.value.toLowerCase() === "reset");
+                        if (checked.length + (includesReset ? 0 : 1) >
+                            GLBTN_MAX_KEYS) {
+                            checkbox.checked = false;
+                            setGlbtnDiscoveryStatus(t(
+                                "settings.glbtn.max_keys",
+                                "Select up to 8 buttons; reset is included automatically."));
+                            return;
+                        }
+                    }
+                    setGlbtnDiscoveryStatus("");
+                    syncGlbtnKey(input, options);
+                });
+                const text = document.createElement("span");
+                text.textContent = label;
+                if (savedOnly.includes(label)) {
+                    const saved = document.createElement("span");
+                    saved.className = "glbtn-option-note";
+                    saved.textContent = t("settings.glbtn.saved",
+                        "(saved)");
+                    text.appendChild(saved);
+                }
+                item.append(checkbox, text);
+                options.appendChild(item);
+            }
+
+            options.hidden = false;
+            input.hidden = true;
+            if (label) label.removeAttribute("for");
+        } catch (error) {
+            setGlbtnDiscoveryStatus(
+                t("settings.glbtn.discovery_error",
+                    "Button discovery failed; enter labels manually.") +
+                " " + (error && error.message ? error.message : String(error)));
+        }
     }
 
     async function populateMtdLayouts() {
@@ -300,6 +422,7 @@
             hasMtdCustomLayout = Object.prototype.hasOwnProperty.call(envMap, MTD_CUSTOM_ENV) &&
                 (envMap[MTD_CUSTOM_ENV] || "").trim() !== "";
             applyCurrentValues(envMap);
+            await populateGlbtnButtons();
             await populateMtdLayouts();
             lastEnvSnapshot = snapshotCurrentValues();
             syncMtdCustomVisibility();

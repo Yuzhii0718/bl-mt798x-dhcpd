@@ -49,15 +49,19 @@
 
 						<section class="settings-section">
 							<h2 class="settings-heading" data-i18n="settings.section.glbtn">Hardware Buttons</h2>
-							<div class="form-row">
-								<div class="field">
-									<label for="set_glbtn_key" data-i18n="settings.glbtn.key">Button labels (glbtn_key):</label>
+							<div class="glbtn-settings">
+								<div class="field glbtn-setting-card glbtn-setting-card-wide">
+									<label id="set_glbtn_key_label" for="set_glbtn_key" data-i18n="settings.glbtn.key">Button labels (glbtn_key):</label>
 									<input id="set_glbtn_key" class="field-control" type="text"
 										data-env="glbtn_key"
 										autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
 										placeholder="reset,wps,mesh">
+									<div id="set_glbtn_options" class="glbtn-options" role="group"
+										aria-labelledby="set_glbtn_key_label" hidden></div>
+									<p id="set_glbtn_discovery_status" class="glbtn-discovery-status"
+										role="status" hidden></p>
 								</div>
-								<div class="field">
+								<div class="field glbtn-setting-card">
 									<label for="set_glbtn_gpio" data-i18n="settings.glbtn.gpio">GPIO names (glbtn_gpio):</label>
 									<input id="set_glbtn_gpio" class="field-control" type="text"
 										data-env="glbtn_gpio"
@@ -65,7 +69,7 @@
 										placeholder="gpio 12,!gpio 13">
 								</div>
 							</div>
-							<p class="settings-help" data-i18n="settings.glbtn.help">Comma-separated. Leave empty to use the device default.</p>
+							<p class="settings-help" data-i18n="settings.glbtn.help">Select device-tree buttons to monitor. Leave all unchecked to use the device default.</p>
 						</section>
 
 						<section class="settings-section" id="set_mtd_section" style="display:none;">
