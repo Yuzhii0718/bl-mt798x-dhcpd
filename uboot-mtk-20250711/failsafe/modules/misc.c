@@ -21,6 +21,12 @@
 #include <vsprintf.h>
 #include <version_string.h>
 
+#ifdef CONFIG_BUTTON
+#include <button.h>
+#include <dm.h>
+#include <dm/uclass.h>
+#endif
+
 #ifdef CONFIG_MTD
 #include "../../board/mediatek/common/mtd_helper.h"
 #endif
@@ -50,6 +56,129 @@ extern const char *mtd_layout_spi_nand_replace(const char *str, char *buf,
 #ifndef WEBUI_FAILSAFE_GIT_DIRTY
 #define WEBUI_FAILSAFE_GIT_DIRTY 0
 #endif
+
+/* ------------------------------------------------------------------ */
+/*  Button discovery for the glbtn settings (GET /buttons)         */
+/* ------------------------------------------------------------------ */
+
+#ifdef CONFIG_BUTTON
+#define MISC_BUTTON_LABEL_MAX 128
+#define MISC_BUTTONS_JSON_MAX 16384
+
+static bool misc_button_label_valid(const char *label, size_t *len)
+{
+	size_t label_len;
+
+	if (!label || !label[0])
+		return false;
+
+	label_len = strnlen(label, MISC_BUTTON_LABEL_MAX);
+	if (!label_len || label_len >= MISC_BUTTON_LABEL_MAX ||
+	    strchr(label, ','))
+		return false;
+
+	*len = label_len;
+	return true;
+}
+
+static size_t misc_buttons_json_size(void)
+{
+	struct udevice *dev;
+	struct uclass *uc;
+	size_t size = 3;
+
+	uclass_id_foreach_dev(UCLASS_BUTTON, dev, uc) {
+		struct button_uc_plat *plat = dev_get_uclass_plat(dev);
+		size_t label_len;
+
+		if (!plat || !misc_button_label_valid(plat->label, &label_len))
+			continue;
+		if (size > MISC_BUTTONS_JSON_MAX - label_len * 6 - 3)
+			return 0;
+		size += label_len * 6 + 3;
+	}
+
+	return size;
+}
+#endif
+
+void buttons_handler(enum httpd_uri_handler_status status,
+	struct httpd_request *request,
+	struct httpd_response *response)
+{
+	if (status == HTTP_CB_CLOSED) {
+		failsafe_free_session(status, response);
+		return;
+	}
+
+	if (status != HTTP_CB_NEW)
+		return;
+
+	if (!request || request->method != HTTP_GET) {
+		failsafe_http_reply_json(response, 405, "{\"error\":\"method\"}");
+		return;
+	}
+
+#ifdef CONFIG_BUTTON
+	{
+		struct udevice *dev;
+		struct uclass *uc;
+		size_t capacity = misc_buttons_json_size();
+		size_t used = 1;
+		bool first = true;
+		char *out;
+
+		if (!capacity) {
+			failsafe_http_reply_json(response, 500,
+						 "{\"error\":\"too many button labels\"}");
+			return;
+		}
+
+		out = malloc(capacity);
+		if (!out) {
+			failsafe_http_reply_json(response, 500,
+						 "{\"error\":\"out of memory\"}");
+			return;
+		}
+
+		out[0] = '[';
+		uclass_id_foreach_dev(UCLASS_BUTTON, dev, uc) {
+			struct button_uc_plat *plat = dev_get_uclass_plat(dev);
+			char escaped[MISC_BUTTON_LABEL_MAX * 6 + 1];
+			size_t label_len;
+			int n;
+
+			if (!plat ||
+			    !misc_button_label_valid(plat->label, &label_len))
+				continue;
+
+			json_escape(escaped, sizeof(escaped), plat->label);
+			n = snprintf(out + used, capacity - used, "%s\"%s\"",
+				     first ? "" : ",", escaped);
+			if (n < 0 || (size_t)n >= capacity - used) {
+				free(out);
+				failsafe_http_reply_json(response, 500,
+					"{\"error\":\"button list format failed\"}");
+				return;
+			}
+			used += n;
+			first = false;
+		}
+		out[used++] = ']';
+		out[used] = '\0';
+
+		response->status = HTTP_RESP_STD;
+		response->data = out;
+		response->size = used;
+		response->info.code = 200;
+		response->info.connection_close = 1;
+		response->info.content_type = "application/json";
+		response->session_data = out;
+	}
+#else
+	failsafe_http_reply_json(response, 200, "[]");
+#endif
+}
 
 void version_handler(enum httpd_uri_handler_status status,
 	struct httpd_request *request,
@@ -628,4 +757,6 @@ void misc_register_handlers(struct httpd_instance *inst)
 	httpd_register_uri_handler(inst, "/reboot-failsafe", &reboot_failsafe_handler, NULL);
 	httpd_register_uri_handler(inst, "/boot", &boot_system_handler, NULL);
 	httpd_register_uri_handler(inst, "/sysinfo", &sysinfo_handler, NULL);
+	httpd_register_uri_handler(inst, "/buttons", &buttons_handler,
+				   NULL);
 }
