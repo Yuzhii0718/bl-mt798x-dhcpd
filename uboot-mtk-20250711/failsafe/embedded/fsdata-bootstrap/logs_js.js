@@ -667,6 +667,20 @@ function createZipArchive(files) {
     });
 }
 
+function getCachedConsoleOutput() {
+    try {
+        return sessionStorage.getItem("failsafe_console_output") || "";
+    } catch (error) { }
+    return "";
+}
+
+function mergeConsoleOutput(history, pending) {
+    if (!history) return pending;
+    if (!pending) return history;
+    if (history.endsWith(pending)) return history;
+    return history + pending;
+}
+
 async function fetchConsoleSnapshot() {
     const form = new FormData();
     try {
@@ -683,8 +697,10 @@ async function fetchConsoleSnapshot() {
         if (response.ok) {
             const payload = await response.json();
             if (payload && typeof payload.data === "string") {
+                const cachedOutput = getCachedConsoleOutput();
                 return {
-                    ok: true, status: response.status, data: payload.data,
+                    ok: true, status: response.status,
+                    data: mergeConsoleOutput(cachedOutput, payload.data),
                     overflow: payload.overflow === true, fallback: false
                 };
             }
@@ -693,16 +709,10 @@ async function fetchConsoleSnapshot() {
         }
     } catch (error) { }
 
-    /* Fall back to what console.html may already have captured locally. */
-    try {
-        return {
-            ok: false, status: 0,
-            data: sessionStorage.getItem("failsafe_console_output") || "",
-            fallback: true
-        };
-    } catch (error) {
-        return { ok: false, status: 0, data: "", fallback: true };
-    }
+    /* Preserve output already drained by /console/poll in this tab. */
+    return {
+        ok: false, status: 0, data: getCachedConsoleOutput(), fallback: true
+    };
 }
 
 async function fetchExportJson(url) {
