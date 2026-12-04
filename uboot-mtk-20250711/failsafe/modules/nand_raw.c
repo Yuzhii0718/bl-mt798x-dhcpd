@@ -67,6 +67,9 @@ int nand_raw_read_pages(struct mtd_info *mtd, u64 page_start, u64 page_count,
 
 			ret = mtd_read_oob(mtd, page * mtd->writesize, &ops);
 			if (ret) {
+				failsafe_log(FAILSAFE_LOG_ERROR, "nand_raw", "read.failed",
+					     "Raw NAND read failed at page %llu (code %d)",
+					     (unsigned long long)page, ret);
 				printf("nand_raw_read: page %llu read failed (%d)\n",
 				       (unsigned long long)page, ret);
 				break;
@@ -74,6 +77,11 @@ int nand_raw_read_pages(struct mtd_info *mtd, u64 page_start, u64 page_count,
 
 			if (ops.retlen != mtd->writesize ||
 			    ops.oobretlen != mtd->oobsize) {
+				failsafe_log(FAILSAFE_LOG_ERROR, "nand_raw", "read.short",
+					     "Raw NAND short read at page %llu (data=%zu/%u, oob=%zu/%u)",
+					     (unsigned long long)page,
+					     ops.retlen, mtd->writesize,
+					     ops.oobretlen, mtd->oobsize);
 				printf("nand_raw_read: page %llu short read (data=%zu/%u, oob=%zu/%u)\n",
 				       (unsigned long long)page,
 				       ops.retlen, mtd->writesize,
@@ -88,6 +96,14 @@ int nand_raw_read_pages(struct mtd_info *mtd, u64 page_start, u64 page_count,
 
 	if (read_size)
 		*read_size = offset;
+
+	if (ret)
+		failsafe_log(FAILSAFE_LOG_ERROR, "nand_raw", "read.failed",
+			     "Raw NAND read failed at page %llu (code %d)",
+			     (unsigned long long)page_start, ret);
+	else
+		failsafe_log(FAILSAFE_LOG_SUCCESS, "nand_raw", "read.completed",
+			     "Raw NAND read completed: %zu bytes", offset);
 
 	return ret;
 }

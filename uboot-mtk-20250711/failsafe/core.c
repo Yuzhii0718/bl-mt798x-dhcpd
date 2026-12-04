@@ -382,18 +382,26 @@ static int do_httpd(struct cmd_tbl *cmdtp, int flag, int argc,
 	ret = start_web_failsafe();
 
 	if (auto_action_pending) {
-		if (fw_type == FW_TYPE_INITRD)
+		if (fw_type == FW_TYPE_INITRD) {
+			failsafe_log(FAILSAFE_LOG_INFO, "system", "boot.auto.mem",
+				     "Auto memory-boot after upgrade (%zu bytes)",
+				     upload_size);
 			boot_image_from_mem((ulong)upload_data,
 						     upload_size,
 						     (ulong)upload_data);
-		else
+		} else {
+			failsafe_log(FAILSAFE_LOG_INFO, "system", "reboot.auto",
+				     "Auto reboot after upgrade");
 			do_reset(NULL, 0, 0, NULL);
+		}
 	} else if (reboot_pending) {
 		/*
 		 * /reboot was answered and its connection is gone; the
 		 * network has been halted by start_web_failsafe(), so it is
 		 * safe to reset now.
 		 */
+		failsafe_log(FAILSAFE_LOG_INFO, "system", "reboot.executed",
+			     "Executing reboot now");
 		debug("NOTICE: Rebooting now...\n");
 		do_reset(NULL, 0, 0, NULL);
 	} else if (boot_system_pending) {
@@ -403,6 +411,8 @@ static int do_httpd(struct cmd_tbl *cmdtp, int flag, int argc,
 		 * run the per-board 'bootcmd' (which boots the installed
 		 * firmware) now, outside the TCP callback chain.
 		 */
+		failsafe_log(FAILSAFE_LOG_INFO, "system", "boot.executed",
+			     "Executing 'mtkboardboot' now");
 		debug("NOTICE: Booting system (mtkboardboot)...\n");
 		run_command("mtkboardboot", 0);
 	}

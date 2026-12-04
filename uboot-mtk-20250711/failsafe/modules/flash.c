@@ -631,6 +631,12 @@ void flash_handler(enum httpd_uri_handler_status status,
 		}
 		free(hex);
 
+		if (!has_chunk || chunk == 0)
+			failsafe_log(FAILSAFE_LOG_SUCCESS, "flash", "read.completed",
+				     "Read %s 0x%llx-0x%llx (%zu bytes)",
+				     target_name[0] ? target_name : "default",
+				     (unsigned long long)start,
+				     (unsigned long long)end, len);
 		failsafe_http_reply_json_alloc(response, 200, json, json);
 		return;
 	}

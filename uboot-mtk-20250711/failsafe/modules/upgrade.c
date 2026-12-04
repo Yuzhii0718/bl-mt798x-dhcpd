@@ -335,8 +335,6 @@ fail:
 done:
 	/* Nothing to report for this upload (see GET /last-error). */
 	failsafe_error_reset();
-	failsafe_log(FAILSAFE_LOG_SUCCESS, "upgrade", "image.accepted",
-		     "Image accepted (%zu bytes)", fw->size);
 
 	upload_data_id = upload_id;
 	upload_data = fw->data;
@@ -353,6 +351,17 @@ done:
 		hex = md5_sum[i] & 0xf;
 		md5_str[i * 2 + 1] = hexchars[hex];
 	}
+
+	failsafe_log(FAILSAFE_LOG_SUCCESS, "upgrade", "image.accepted",
+		     "Image accepted: type=%d, %zu bytes, md5=%s%s%s",
+		     (int)fw_type, fw->size, md5_str,
+#ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
+		     mtd ? ", layout=" : "",
+		     mtd ? (const char *)mtd->data : ""
+#else
+		     "", ""
+#endif
+		     );
 
 #ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
 	if (mtd) {
@@ -394,6 +403,9 @@ void result_handler(enum httpd_uri_handler_status status,
 	if (status == HTTP_CB_NEW) {
 		st = calloc(1, sizeof(*st));
 		if (!st) {
+			failsafe_log(FAILSAFE_LOG_ERROR, "upgrade",
+				     "operation.no_memory",
+				     "Result handler could not allocate session");
 			response->info.code = 500;
 			return;
 		}
@@ -429,7 +441,10 @@ void result_handler(enum httpd_uri_handler_status status,
 			return;
 		}
 
-		if (upload_data_id == upload_id) {
+		if (upload_data_id != upload_id) {
+			failsafe_log(FAILSAFE_LOG_WARN, "upgrade", "operation.no_upload",
+				     "No pending upload to write (stale or missing upload)");
+		} else {
 #ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
 			failsafe_prepare_mtd_layout();
 			mtd_layout_save_pending = mtd_layout_label[0] != '\0';
@@ -443,8 +458,8 @@ void result_handler(enum httpd_uri_handler_status status,
 			} else {
 				failsafe_log(FAILSAFE_LOG_INFO, "upgrade",
 					     "write.started",
-					     "Writing uploaded image (%zu bytes)",
-					     upload_size);
+					     "Writing uploaded image: type=%d, %zu bytes",
+					     (int)fw_type, upload_size);
 				st->ret = failsafe_write_image(upload_data,
 							       upload_size, fw_type);
 				if (st->ret)
@@ -490,6 +505,12 @@ void result_handler(enum httpd_uri_handler_status status,
 		upgrade_success = !st->ret;
 		auto_action_pending = upgrade_success &&
 			(fw_type == FW_TYPE_INITRD || failsafe_auto_reboot_enabled());
+		if (auto_action_pending)
+			failsafe_log(FAILSAFE_LOG_INFO, "upgrade",
+				     "auto_action.pending",
+				     "Auto action pending after upgrade (%s)",
+				     fw_type == FW_TYPE_INITRD ?
+				     "memory boot" : "reboot");
 
 #ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
 		if (upgrade_success)

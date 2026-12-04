@@ -236,6 +236,8 @@ void ubi_attach_handler(enum httpd_uri_handler_status status,
 	}
 
 	/* Detach existing UBI first */
+	failsafe_log(FAILSAFE_LOG_INFO, "ubi", "detach.implicit",
+		     "Detaching current UBI device before attach");
 	ubi_detach();
 
 	/* Attach to new partition */
@@ -345,6 +347,8 @@ void ubi_create_vol_handler(enum httpd_uri_handler_status status,
 	struct ubi_device *ubi = ubi_devices[0];
 
 	if (!ubi) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "volume.create_rejected",
+			     "Operation rejected: no UBI device attached");
 		json_out = strdup("{\"error\":\"no ubi device attached\"}");
 		failsafe_http_reply_json_alloc(response, 400,
 			json_out ? json_out : "{\"error\":\"no ubi device\"}",
@@ -447,6 +451,8 @@ void ubi_remove_vol_handler(enum httpd_uri_handler_status status,
 	struct ubi_device *ubi = ubi_devices[0];
 
 	if (!ubi) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "volume.remove_rejected",
+			     "Operation rejected: no UBI device attached");
 		json_out = strdup("{\"error\":\"no ubi device attached\"}");
 		failsafe_http_reply_json_alloc(response, 400,
 			json_out ? json_out : "{\"error\":\"no ubi device\"}",
@@ -521,6 +527,8 @@ void ubi_rename_vol_handler(enum httpd_uri_handler_status status,
 	struct ubi_device *ubi = ubi_devices[0];
 
 	if (!ubi) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "volume.rename_rejected",
+			     "Operation rejected: no UBI device attached");
 		json_out = strdup("{\"error\":\"no ubi device attached\"}");
 		failsafe_http_reply_json_alloc(response, 400,
 			json_out ? json_out : "{\"error\":\"no ubi device\"}",
@@ -730,6 +738,11 @@ void ubi_backup_handler(enum httpd_uri_handler_status status,
 	if (status == HTTP_CB_CLOSED) {
 		st = response->session_data;
 		if (st) {
+			if (st->cur < st->total)
+				failsafe_log(FAILSAFE_LOG_WARN, "ubi", "backup.interrupted",
+					     "UBI volume backup interrupted at %llu/%llu bytes",
+					     (unsigned long long)st->cur,
+					     (unsigned long long)st->total);
 			free(st->buf);
 			free(st);
 		}
@@ -747,6 +760,8 @@ void ubi_backup_handler(enum httpd_uri_handler_status status,
 	/* Get volume name */
 	name_val = httpd_request_find_value(request, "name");
 	if (!name_val || !name_val->data || !name_val->size) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "backup.rejected",
+			     "Backup rejected: missing volume name");
 		failsafe_http_reply_text(response, 400, "missing name");
 		return;
 	}
@@ -770,6 +785,8 @@ void ubi_backup_handler(enum httpd_uri_handler_status status,
 
 	if (!ubi) {
 		free(vol_name);
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "backup.rejected",
+			     "Backup rejected: no UBI device attached");
 		failsafe_http_reply_text(response, 400, "no ubi device");
 		return;
 	}
@@ -778,6 +795,8 @@ void ubi_backup_handler(enum httpd_uri_handler_status status,
 	struct ubi_volume *vol = ubi_find_volume(vol_name);
 	if (!vol) {
 		free(vol_name);
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "backup.rejected",
+			     "Backup rejected: volume not found");
 		failsafe_http_reply_text(response, 404, "volume not found");
 		return;
 	}
@@ -1077,6 +1096,8 @@ void ubi_skipcheck_handler(enum httpd_uri_handler_status status,
 	struct ubi_device *ubi = ubi_devices[0];
 
 	if (!ubi) {
+		failsafe_log(FAILSAFE_LOG_ERROR, "ubi", "volume.skipcheck_rejected",
+			     "Operation rejected: no UBI device attached");
 		json_out = strdup("{\"error\":\"no ubi device attached\"}");
 		failsafe_http_reply_json_alloc(response, 400,
 			json_out ? json_out : "{\"error\":\"no ubi device\"}",

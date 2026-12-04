@@ -414,6 +414,11 @@ void backup_handler(enum httpd_uri_handler_status status,
 	if (status == HTTP_CB_CLOSED) {
 		st = response->session_data;
 		if (st) {
+			if (st->cur < st->total)
+				failsafe_log(FAILSAFE_LOG_WARN, "backup", "backup.interrupted",
+					     "Backup interrupted at %llu/%llu bytes",
+					     (unsigned long long)st->cur,
+					     (unsigned long long)st->total);
 #ifdef CONFIG_MTD
 			if (st->mtd)
 				put_mtd_device(st->mtd);

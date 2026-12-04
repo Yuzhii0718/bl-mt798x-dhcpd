@@ -84,11 +84,17 @@ static int failsafe_env_apply_custom_env(void)
 		ret = env_set(CUSTOM_ENV_LOADED_FLAG, "1");
 		if (!ret)
 			ret = env_save();
+		if (!ret)
+			failsafe_log(FAILSAFE_LOG_SUCCESS, "environment",
+				     "custom_env.applied",
+				     "Applied custom env from defenvs/custom_env");
 		printf("Applied custom env from defenvs/custom_env\n");
 	}
 
 	if (ret)
-		printf("Warning: failed to apply custom env\n");
+		failsafe_log(FAILSAFE_LOG_ERROR, "environment",
+			     "custom_env.failed",
+			     "Failed to apply custom env (code %d)", ret);
 
 	return ret;
 }
@@ -107,11 +113,17 @@ static void failsafe_env_ensure_default_glbtn_key(void)
 	ret = env_set("glbtn_key", "reset,wps,mesh");
 	if (!ret) {
 		ret = env_save();
+		if (!ret)
+			failsafe_log(FAILSAFE_LOG_SUCCESS, "environment",
+				     "glbtn_key.applied",
+				     "Set default glbtn_key env to 'reset,wps,mesh'");
 		printf("Set default glbtn_key env to 'reset,wps,mesh'\n");
 	}
 
 	if (ret)
-		printf("Warning: failed to set default glbtn_key env\n");
+		failsafe_log(FAILSAFE_LOG_ERROR, "environment",
+			     "glbtn_key.failed",
+			     "Failed to set default glbtn_key env (code %d)", ret);
 }
 #endif
 
@@ -267,6 +279,8 @@ void env_set_handler(enum httpd_uri_handler_status status,
 	ret = failsafe_env_get_form_value(request, "name", &name,
 		ENV_NAME_MAX_LEN, false);
 	if (ret) {
+		failsafe_log(FAILSAFE_LOG_WARN, "environment", "set.rejected",
+			     "Set rejected: invalid variable name");
 		failsafe_http_reply_text(response, 400, "bad name");
 		return;
 	}
@@ -275,6 +289,8 @@ void env_set_handler(enum httpd_uri_handler_status status,
 		ENV_SIZE - 1, true);
 	if (ret) {
 		free(name);
+		failsafe_log(FAILSAFE_LOG_WARN, "environment", "set.rejected",
+			     "Set rejected: invalid variable value");
 		failsafe_http_reply_text(response, 400, "bad value");
 		return;
 	}
@@ -319,6 +335,8 @@ void env_unset_handler(enum httpd_uri_handler_status status,
 	ret = failsafe_env_get_form_value(request, "name", &name,
 		ENV_NAME_MAX_LEN, false);
 	if (ret) {
+		failsafe_log(FAILSAFE_LOG_WARN, "environment", "unset.rejected",
+			     "Unset rejected: invalid variable name");
 		failsafe_http_reply_text(response, 400, "bad name");
 		return;
 	}
@@ -388,6 +406,8 @@ void env_restore_handler(enum httpd_uri_handler_status status,
 
 	fw = httpd_request_find_value(request, "envfile");
 	if (!fw || !fw->data || fw->size < sizeof(env_t)) {
+		failsafe_log(FAILSAFE_LOG_WARN, "environment", "restore.rejected",
+			     "Restore rejected: invalid env file");
 		failsafe_http_reply_text(response, 400, "bad file");
 		return;
 	}
