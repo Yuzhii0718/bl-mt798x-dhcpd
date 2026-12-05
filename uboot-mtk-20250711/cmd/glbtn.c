@@ -245,7 +245,7 @@ static int glbtn_show_help(void)
 	printf("Environment variables:\n");
 	printf("  glbtn_key   Comma-separated button labels (button uclass labels).\n");
 	printf("              Example: setenv glbtn_key 'reset,wps'\n");
-	printf("              Default: reset\n");
+	printf("              Default: reset,wps,mesh\n");
 	printf("              'none' disables button checking (glbtn_gpio still applies).\n");
 	printf("\n");
 	printf("  glbtn_gpio  Comma-separated GPIO names resolved by dm_gpio_lookup_name().\n");
@@ -310,7 +310,7 @@ static int do_glbtn(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[
 	 */
 	key_env = env_get("glbtn_key");
 	if (!key_env || !*key_env) {
-		key_env = "reset";
+		key_env = "reset,wps,mesh";
 	} else {
 		strncpy(key_buf, key_env, sizeof(key_buf) - 1);
 		key_buf[sizeof(key_buf) - 1] = '\0';
@@ -454,7 +454,7 @@ U_BOOT_CMD(
 	"GL-iNet button check",
 	"[help|-h|--help]\n"
 	"    - check button/GPIO press state\n"
-	"      env glbtn_key : comma-separated button labels, default reset,\n"
+	"      env glbtn_key : comma-separated button labels, default reset,wps,mesh,\n"
 	"                      'none' disables button labels\n"
 	"      env glbtn_gpio: comma-separated GPIO names for direct GPIO check"
 );

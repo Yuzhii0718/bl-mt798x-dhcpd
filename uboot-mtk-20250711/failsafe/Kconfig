@@ -147,15 +147,6 @@ config WEBUI_FAILSAFE_ENV_CUSTOM_ENV_FILE
 	  option is changed, the generated header used by the build system will
 	  be regenerated from the selected file.
 
-config WEBUI_FAILSAFE_ENV_DEFAULT_GLBTN_KEY
-	bool "Auto-create default glbtn_key when missing"
-	default y
-	depends on WEBUI_FAILSAFE_ENV && CMD_GL_BTN
-	help
-	  When enabled, failsafe environment API will automatically create
-	  and persist glbtn_key=reset,wps,mesh if glbtn_key does not exist.
-	  Existing glbtn_key values are never overwritten.
-
 config WEBUI_FAILSAFE_FACTORY
 	bool "Enable RF-EEPROM upgrade"
 	default y

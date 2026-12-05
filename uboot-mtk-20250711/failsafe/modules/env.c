@@ -100,41 +100,10 @@ static int failsafe_env_apply_custom_env(void)
 }
 #endif
 
-#ifdef CONFIG_WEBUI_FAILSAFE_ENV_DEFAULT_GLBTN_KEY
-static void failsafe_env_ensure_default_glbtn_key(void)
-{
-	const char *val;
-	int ret;
-
-	val = env_get("glbtn_key");
-	if (val)
-		return;
-
-	ret = env_set("glbtn_key", "reset,wps,mesh");
-	if (!ret) {
-		ret = env_save();
-		if (!ret)
-			failsafe_log(FAILSAFE_LOG_SUCCESS, "environment",
-				     "glbtn_key.applied",
-				     "Set default glbtn_key env to 'reset,wps,mesh'");
-		printf("Set default glbtn_key env to 'reset,wps,mesh'\n");
-	}
-
-	if (ret)
-		failsafe_log(FAILSAFE_LOG_ERROR, "environment",
-			     "glbtn_key.failed",
-			     "Failed to set default glbtn_key env (code %d)", ret);
-}
-#endif
-
 static void failsafe_env_prepare(void)
 {
 #ifdef CONFIG_WEBUI_FAILSAFE_ENV_CUSTOM_ENV
 	(void)failsafe_env_apply_custom_env();
-#endif
-
-#ifdef CONFIG_WEBUI_FAILSAFE_ENV_DEFAULT_GLBTN_KEY
-	failsafe_env_ensure_default_glbtn_key();
 #endif
 }
 
