@@ -19,6 +19,8 @@
     const MTD_CUSTOM_LABEL = "custom";
     const MTD_CUSTOM_ENV = "mtd_layout_custom";
     const GLBTN_KEY_ID = "set_glbtn_key";
+    const GLBTN_KEY_ENV = "glbtn_key";
+    const GLBTN_DISABLED_VALUE = "none";
     const GLBTN_OPTIONS_ID = "set_glbtn_options";
     const GLBTN_DISCOVERY_STATUS_ID = "set_glbtn_discovery_status";
     const GLBTN_MAX_KEYS = 8;
@@ -86,10 +88,12 @@
     }
 
     function syncGlbtnKey(input, options) {
-        input.value = Array.from(options.querySelectorAll(
+        const selected = Array.from(options.querySelectorAll(
             'input[type="checkbox"]:checked'))
             .map((checkbox) => checkbox.value)
             .join(",");
+        /* All unchecked disables button checking. */
+        input.value = selected || GLBTN_DISABLED_VALUE;
     }
 
     async function populateGlbtnButtons() {
@@ -128,8 +132,10 @@
                 uniqueLabels.push(normalized);
             }
 
+            const rawValue = (input.value || "").trim();
+            const disabled = rawValue.toLowerCase() === GLBTN_DISABLED_VALUE;
             const selected = new Map();
-            for (const value of (input.value || "").split(",")) {
+            for (const value of (disabled ? "" : rawValue).split(",")) {
                 const label = value.trim();
                 if (label && !selected.has(label.toLowerCase()))
                     selected.set(label.toLowerCase(), label);
@@ -158,14 +164,11 @@
                     if (checkbox.checked) {
                         const checked = Array.from(options.querySelectorAll(
                             'input[type="checkbox"]:checked'));
-                        const includesReset = checked.some((option) =>
-                            option.value.toLowerCase() === "reset");
-                        if (checked.length + (includesReset ? 0 : 1) >
-                            GLBTN_MAX_KEYS) {
+                        if (checked.length > GLBTN_MAX_KEYS) {
                             checkbox.checked = false;
                             setGlbtnDiscoveryStatus(t(
                                 "settings.glbtn.max_keys",
-                                "Select up to 8 buttons; reset is included automatically."));
+                                "Select up to 8 buttons."));
                             return;
                         }
                     }
@@ -185,6 +188,9 @@
                 options.appendChild(item);
             }
 
+            if (disabled)
+                setGlbtnDiscoveryStatus(t("settings.glbtn.disabled",
+                    "Button checking is disabled (glbtn_key=none)."));
             options.hidden = false;
             input.hidden = true;
             if (label) label.removeAttribute("for");
@@ -454,7 +460,9 @@
 
     async function saveSetting(name, value, previousValue) {
         if (value === previousValue) return false;
-        if (value === "")
+        if (name === GLBTN_KEY_ENV && value === "")
+            await postEnvSet(name, GLBTN_DISABLED_VALUE);
+        else if (value === "")
             await postEnvUnset(name);
         else
             await postEnvSet(name, value);
