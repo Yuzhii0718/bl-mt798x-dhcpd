@@ -246,6 +246,7 @@ static int glbtn_show_help(void)
 	printf("  glbtn_key   Comma-separated button labels (button uclass labels).\n");
 	printf("              Example: setenv glbtn_key 'reset,wps'\n");
 	printf("              Default: reset\n");
+	printf("              'none' disables button checking (glbtn_gpio still applies).\n");
 	printf("\n");
 	printf("  glbtn_gpio  Comma-separated GPIO names resolved by dm_gpio_lookup_name().\n");
 	printf("              Supports optional prefixes: gpio / pio\n");
@@ -254,7 +255,6 @@ static int glbtn_show_help(void)
 	printf("\n");
 
 	printf("Notes:\n");
-	printf("  - reset key is always included as a fallback check item.\n");
 	printf("  - To persist env settings: saveenv\n");
 
 	return CMD_RET_SUCCESS;
@@ -278,7 +278,6 @@ static int do_glbtn(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[
 	const char *gpio_label = NULL;
 	const char *button_desc = NULL;
 	const char *key_env = NULL;
-	const char *reset_label = "reset";
 	char key_buf[128];
 	char gpio_buf[128];
 	struct glbtn_key_item keys[GLBTN_KEYS_MAX];
@@ -304,9 +303,20 @@ static int do_glbtn(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[
 
 	gpio_power_clr();
 
+	/*
+	 * Unset/empty means "use the device default"; an explicit "none"
+	 * disables button uclass checking.  glbtn_gpio is independent and is
+	 * still processed when buttons are disabled.
+	 */
 	key_env = env_get("glbtn_key");
-	if (!key_env)
+	if (!key_env || !*key_env) {
 		key_env = "reset";
+	} else {
+		strncpy(key_buf, key_env, sizeof(key_buf) - 1);
+		key_buf[sizeof(key_buf) - 1] = '\0';
+		if (!strcasecmp(trim_spaces(key_buf), "none"))
+			key_env = NULL;
+	}
 
 	gpio_label = env_get("glbtn_gpio");
 
@@ -339,13 +349,13 @@ static int do_glbtn(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[
 		}
 	}
 
-	if (key_count == 0)
-		glbtn_add_key(keys, &key_count, reset_label, active_low);
-	else if (!glbtn_has_label(keys, key_count, reset_label))
-		glbtn_add_key(keys, &key_count, reset_label, active_low);
-
+	/* No implicit fallback beyond the default above.  With glbtn_key=none
+	 * and no GPIO configured there is simply nothing to watch. */
 	if (key_count == 0) {
-		printf("No valid glbtn_key/glbtn_gpio found\n");
+		if (!key_env && (!gpio_label || !*gpio_label))
+			printf("glbtn: disabled (glbtn_key=none, no glbtn_gpio)\n");
+		else
+			printf("No valid glbtn_key/glbtn_gpio found\n");
 		return CMD_RET_FAILURE;
 	}
 
@@ -444,6 +454,7 @@ U_BOOT_CMD(
 	"GL-iNet button check",
 	"[help|-h|--help]\n"
 	"    - check button/GPIO press state\n"
-	"      env glbtn_key : comma-separated button labels, default reset\n"
+	"      env glbtn_key : comma-separated button labels, default reset,\n"
+	"                      'none' disables button labels\n"
 	"      env glbtn_gpio: comma-separated GPIO names for direct GPIO check"
 );
