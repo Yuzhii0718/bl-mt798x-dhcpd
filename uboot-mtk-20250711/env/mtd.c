@@ -20,6 +20,34 @@ static int setup_mtd_device(struct mtd_info **mtd_env)
 	mtd_probe_devices();
 
 	mtd = get_mtd_device_nm(CONFIG_ENV_MTD_DEV);
+#if defined(CONFIG_MTDIDS_DEFAULT) && defined(CONFIG_MTDPARTS_DEFAULT)
+	if (IS_ERR_OR_NULL(mtd) && sizeof(CONFIG_MTDIDS_DEFAULT) > 1) {
+		const char *stored_ids = env_get("mtdids");
+
+		/*
+		 * The layout stored in the environment may come from another
+		 * build, e.g. "nmbm0=nmbm0" left over after switching an
+		 * NMBM bootloader to a raw-NAND one.  mtd_probe_devices()
+		 * parses the stored mtdids/mtdparts, not the compiled
+		 * defaults, so no partitions are created and the environment
+		 * can never be written again (saveenv keeps failing and, for
+		 * example, the "failsafe" flag cannot be cleared).
+		 *
+		 * Fall back to the compiled layout once, in RAM, so that the
+		 * environment stays writable.  The next saveenv persists it.
+		 */
+		env_set("mtdids", CONFIG_MTDIDS_DEFAULT);
+		env_set("mtdparts", CONFIG_MTDPARTS_DEFAULT);
+		mtd_probe_devices();
+		mtd = get_mtd_device_nm(CONFIG_ENV_MTD_DEV);
+
+		if (!IS_ERR_OR_NULL(mtd))
+			printf("env: stored mtdids '%s' has no '%s' device, using '%s'\n",
+			       stored_ids ? stored_ids : "", CONFIG_ENV_MTD_DEV,
+			       CONFIG_MTDIDS_DEFAULT);
+	}
+#endif
+
 	if (IS_ERR_OR_NULL(mtd)) {
 		env_set_default("get_mtd_device_nm() failed", 0);
 		return mtd ? PTR_ERR(mtd) : -EINVAL;
