@@ -66,11 +66,13 @@ From a running OpenWrt (raw NAND view), the same can be done with
 `fw_setenv mtdids ...`, `fw_setenv mtdparts ...`, or by erasing the
 environment partition (invalid CRC → compiled default environment).
 
-## Proposed code fix
+## Code fix (implemented)
 
-Make the fallback self-healing: when the device named by the stored layout is
-missing, repair `mtdids`/`mtdparts` in RAM from the compiled defaults, re-probe
-and retry instead of silently dropping to the default environment.
+The fallback is now self-healing: when the device named by the stored layout is
+missing, `env/mtd.c` repairs `mtdids`/`mtdparts` in RAM from the compiled
+defaults, re-probes and retries instead of silently dropping to the default
+environment. Because `setup_mtd_device()` runs before `env_export()` in
+`env_mtd_save()`, the repaired values are written by the same `saveenv` call.
 
 In `env/mtd.c:setup_mtd_device()`:
 
