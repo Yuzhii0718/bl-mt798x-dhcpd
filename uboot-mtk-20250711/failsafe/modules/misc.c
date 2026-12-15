@@ -28,6 +28,7 @@
 #endif
 
 #ifdef CONFIG_MTD
+#include <linux/err.h>
 #include "../../board/mediatek/common/mtd_helper.h"
 #endif
 #ifdef CONFIG_MTK_BOOTMENU_MMC
@@ -271,7 +272,33 @@ static int sysinfo_json_append_board(char *buf, int len, int left)
 	return len;
 }
 
-#ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
+#ifdef CONFIG_WEBUI_FAILSAFE_NMBM_UBI_INFO
+static int sysinfo_json_append_mtd_layout(char *buf, int len, int left)
+{
+	struct mtd_info *nand, *ubi;
+
+	nand = get_mtd_device_nm(CONFIG_NMBM_LOWER_MTD);
+	ubi = get_mtd_device_nm("ubi");
+	if (IS_ERR_OR_NULL(nand) || IS_ERR_OR_NULL(ubi)) {
+		len = buf_appendf(buf, left, len, "\"mtd_layout\":null,");
+	} else {
+		bool whole_mib = !(ubi->size & 0xfffff);
+
+		len = buf_appendf(buf, left, len,
+				  "\"mtd_layout\":{\"current\":\"NAND %llu MiB / UBI %llu %s\","
+				  "\"nand_bytes\":%llu,\"ubi_bytes\":%llu,\"ubi_offset\":%llu},",
+				  nand->size >> 20, ubi->size >> (whole_mib ? 20 : 10),
+				  whole_mib ? "MiB" : "KiB",
+				  nand->size, ubi->size, ubi->offset);
+	}
+	if (!IS_ERR_OR_NULL(ubi))
+		put_mtd_device(ubi);
+	if (!IS_ERR_OR_NULL(nand))
+		put_mtd_device(nand);
+
+	return len;
+}
+#elif defined(CONFIG_MEDIATEK_MULTI_MTD_LAYOUT)
 extern const char *get_mtd_layout_label(void);
 
 static int sysinfo_json_append_mtd_layout(char *buf, int len, int left)
@@ -458,7 +485,7 @@ void sysinfo_handler(enum httpd_uri_handler_status status,
 	/* storage section */
 	len = buf_appendf(buf, left, len, "\"storage\":{");
 
-#ifdef CONFIG_MEDIATEK_MULTI_MTD_LAYOUT
+#if defined(CONFIG_MEDIATEK_MULTI_MTD_LAYOUT) || defined(CONFIG_WEBUI_FAILSAFE_NMBM_UBI_INFO)
 	len = sysinfo_json_append_mtd_layout(buf, len, left);
 #else
 	len = buf_appendf(buf, left, len, "\"mtd_layout\":null,");
