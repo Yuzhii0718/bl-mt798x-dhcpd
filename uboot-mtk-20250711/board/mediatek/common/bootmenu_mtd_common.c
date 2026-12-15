@@ -531,16 +531,22 @@ int generic_mtd_validate_fw(void *priv, const struct data_part_entry *dpe,
 	struct mtd_info *mtd;
 
 	if (IS_ENABLED(CONFIG_MTK_UPGRADE_IMAGE_VERIFY)) {
-		mtd = get_mtd_part(NULL);
-		if (IS_ERR(mtd))
-			return -PTR_ERR(mtd);
+		bool factory = IS_ENABLED(CONFIG_MTK_UBI_FACTORY_ERASE) &&
+			       size >= 4 && !memcmp(data, "UBI#", 4);
 
-		put_mtd_device(mtd);
+		mtd = get_mtd_part(factory ? "ubi" : NULL);
+		if (IS_ERR(mtd))
+			return PTR_ERR(mtd);
 
 		verify_rootfs = IS_ENABLED(CONFIG_MTK_UPGRADE_IMAGE_ROOTFS_VERIFY);
-
-		rc = verify_image_ram(data, size, mtd->erasesize,
-				      verify_rootfs, &ii, NULL, NULL);
+		if (factory)
+			rc = size <= mtd->size &&
+			     verify_ubi_factory(data, size, mtd->erasesize,
+						mtd->writesize);
+		else
+			rc = verify_image_ram(data, size, mtd->erasesize,
+					      verify_rootfs, &ii, NULL, NULL);
+		put_mtd_device(mtd);
 		if (!rc) {
 			cprintln(ERROR, "*** Firmware integrity verification failed ***");
 			return -EBADMSG;
