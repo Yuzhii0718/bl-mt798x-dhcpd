@@ -30,6 +30,7 @@ io_type_t device_type_block(void);
 static int block_open(io_dev_info_t *dev_info, const uintptr_t spec,
 		      io_entity_t *entity);
 static int block_seek(io_entity_t *entity, int mode, signed long long offset);
+static int block_size(io_entity_t *entity, size_t *length);
 static int block_read(io_entity_t *entity, uintptr_t buffer, size_t length,
 		      size_t *length_read);
 static int block_write(io_entity_t *entity, const uintptr_t buffer,
@@ -46,7 +47,7 @@ static const io_dev_funcs_t block_dev_funcs = {
 	.type		= device_type_block,
 	.open		= block_open,
 	.seek		= block_seek,
-	.size		= NULL,
+	.size		= block_size,
 	.read		= block_read,
 	.write		= block_write,
 	.close		= block_close,
@@ -59,6 +60,14 @@ static io_dev_info_t dev_info_pool[MAX_IO_BLOCK_DEVICES];
 
 /* Track number of allocated block state */
 static unsigned int block_dev_count;
+
+static int block_size(io_entity_t *entity, size_t *length)
+{
+	const block_dev_state_t *state = (const void *)entity->info;
+
+	*length = state->size;
+	return 0;
+}
 
 io_type_t device_type_block(void)
 {

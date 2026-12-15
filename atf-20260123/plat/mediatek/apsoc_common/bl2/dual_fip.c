@@ -69,6 +69,7 @@ static int load_validate_fip(uintptr_t dev_handle, uintptr_t spec,
 			     uint32_t slot)
 {
 	uintptr_t image_handle, pos, fip_read_len, chklen, chksum_offs = 0;
+	size_t slot_size;
 	bool uuid_matches[ARRAY_SIZE(fip_uuids)] = { false };
 	void *fip_buf = (void *)DUAL_FIP_BUF_OFFSET;
 	char uuid_str[_UUID_STR_LEN + 1];
@@ -95,6 +96,10 @@ static int load_validate_fip(uintptr_t dev_handle, uintptr_t spec,
 		return ret;
 	}
 
+	ret = io_size(image_handle, &slot_size);
+	if (ret)
+		goto cleanup;
+
 	ret = mtk_io_read_incr(image_handle, fip_buf, fip_read_len);
 	if (ret) {
 		ERROR("Failed to read FIP slot %u with length %zu (%d)\n", slot,
@@ -116,7 +121,8 @@ static int load_validate_fip(uintptr_t dev_handle, uintptr_t spec,
 		memcpy(&entry, fip_buf + pos, sizeof(entry));
 
 		if (!compare_uuid(&entry.uuid, &uuid_null)) {
-			if (entry.offset_address < max_end) {
+			if (entry.offset_address < max_end ||
+			    entry.offset_address > slot_size) {
 				ERROR("FIP null entry has invalid offset\n");
 				ret = -EBADMSG;
 				goto cleanup;
@@ -137,7 +143,9 @@ static int load_validate_fip(uintptr_t dev_handle, uintptr_t spec,
 				uuid_matches[i] = true;
 		}
 
-		if (entry.offset_address < pos + sizeof(entry) * 2) {
+		if (entry.offset_address < pos + sizeof(entry) * 2 ||
+		    entry.offset_address > slot_size ||
+		    entry.size > slot_size - entry.offset_address) {
 			uuid_to_str(uuid_str, sizeof(uuid_str), &entry.uuid);
 			ERROR("FIP entry %s has invalid offset\n", uuid_str);
 			ret = -EBADMSG;
@@ -198,6 +206,12 @@ static int load_validate_fip(uintptr_t dev_handle, uintptr_t spec,
 
 	if (!chksum_offs) {
 		ERROR("FIP checksum data not exist\n");
+		ret = -EBADMSG;
+		goto cleanup;
+	}
+
+	if (chksum_offs > DUAL_FIP_BUF_SIZE - sizeof(chksum)) {
+		ERROR("FIP checksum offset exceeds buffer size\n");
 		ret = -EBADMSG;
 		goto cleanup;
 	}
