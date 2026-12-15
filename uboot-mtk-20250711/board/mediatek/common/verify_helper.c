@@ -12,6 +12,10 @@
 #include <vsprintf.h>
 #include <linux/sizes.h>
 #include <u-boot/crc.h>
+#ifdef CONFIG_MTK_UBI_FACTORY_ERASE
+#include <malloc.h>
+#include "../../../drivers/mtd/ubi/ubi-media.h"
+#endif
 
 #include "upgrade_helper.h"
 #include "verify_helper.h"
@@ -388,6 +392,96 @@ static bool verify_rootfs_fit(const void *fit, const void *rootfs,
 
 	return true;
 }
+
+#ifdef CONFIG_MTK_UBI_FACTORY_ERASE
+/* OpenWrt ubinize-image.sh writes two layout blocks followed by the
+ * dynamic kernel and rootfs volumes. rootfs_data starts empty.
+ */
+static bool factory_volume_table_ok(const struct ubi_vtbl_record *vt)
+{
+	static const char * const names[] = { "kernel", "rootfs", "rootfs_data" };
+	unsigned int i;
+
+	for (i = 0; i < UBI_MAX_VOLUMES; i++, vt++) {
+		if (crc32_no_comp(UBI_CRC32_INIT, (const u8 *)vt,
+				  UBI_VTBL_RECORD_SIZE_CRC) != be32_to_cpu(vt->crc))
+			return false;
+		if (i >= ARRAY_SIZE(names)) {
+			if (vt->reserved_pebs)
+				return false;
+			continue;
+		}
+		if (!vt->reserved_pebs || vt->vol_type != UBI_VID_DYNAMIC ||
+		    be32_to_cpu(vt->alignment) != 1 || vt->data_pad || vt->upd_marker ||
+		    be16_to_cpu(vt->name_len) != strlen(names[i]) ||
+		    memcmp(vt->name, names[i], strlen(names[i]) + 1) ||
+		    vt->flags != (i == 2 ? UBI_VTBL_AUTORESIZE_FLG : 0))
+			return false;
+	}
+	return true;
+}
+
+bool verify_ubi_factory(const void *data, size_t size, u32 block, u32 page)
+{
+	const struct ubi_ec_hdr *first = data;
+	const struct ubi_vtbl_record *vt;
+	size_t leb, blocks, i, kernel_blocks, root_blocks, kernel_size;
+	const size_t table_size = UBI_MAX_VOLUMES * UBI_VTBL_RECORD_SIZE;
+	bool valid = false;
+	u8 *payload;
+
+	if (page < UBI_EC_HDR_SIZE || page > block / 3 || size % block)
+		return false;
+	leb = block - 2 * page;
+	blocks = size / block;
+	if (blocks < 4 || leb < table_size)
+		return false;
+
+	vt = data + 2 * page;
+	if (!factory_volume_table_ok(vt) ||
+	    memcmp(vt, data + block + 2 * page, table_size))
+		return false;
+	kernel_blocks = be32_to_cpu(vt[0].reserved_pebs);
+	root_blocks = be32_to_cpu(vt[1].reserved_pebs);
+	if (kernel_blocks >= blocks - 2 || root_blocks != blocks - 2 - kernel_blocks)
+		return false;
+
+	/* Gather the two volumes without modifying the uploaded image. */
+	payload = malloc((blocks - 2) * leb);
+	if (!payload)
+		return false;
+	for (i = 0; i < blocks; i++) {
+		const void *peb = data + i * block;
+		const struct ubi_ec_hdr *ec = peb;
+		const struct ubi_vid_hdr *vid = peb + page;
+		u32 id = i < 2 ? UBI_LAYOUT_VOLUME_ID : (i >= 2 + kernel_blocks);
+		u32 lnum = i < 2 ? i : i - 2 - (id ? kernel_blocks : 0);
+
+		if (be32_to_cpu(ec->magic) != UBI_EC_HDR_MAGIC ||
+		    ec->version != UBI_VERSION || ec->image_seq != first->image_seq ||
+		    be32_to_cpu(ec->vid_hdr_offset) != page ||
+		    be32_to_cpu(ec->data_offset) != 2 * page ||
+		    crc32_no_comp(UBI_CRC32_INIT, peb, UBI_EC_HDR_SIZE_CRC) !=
+				be32_to_cpu(ec->hdr_crc) ||
+		    be32_to_cpu(vid->magic) != UBI_VID_HDR_MAGIC ||
+		    vid->version != UBI_VERSION || vid->vol_type != UBI_VID_DYNAMIC ||
+		    be32_to_cpu(vid->vol_id) != id || be32_to_cpu(vid->lnum) != lnum ||
+		    vid->data_pad || vid->copy_flag ||
+		    crc32_no_comp(UBI_CRC32_INIT, (const u8 *)vid, UBI_VID_HDR_SIZE_CRC) !=
+				be32_to_cpu(vid->hdr_crc))
+			goto out;
+		if (i >= 2)
+			memcpy(payload + (i - 2) * leb, peb + 2 * page, leb);
+	}
+
+	kernel_size = kernel_blocks * leb;
+	valid = verify_kernel_fit(payload, kernel_size, NULL) &&
+		verify_rootfs_fit(payload, payload + kernel_size, root_blocks * leb, NULL);
+out:
+	free(payload);
+	return valid;
+}
+#endif
 
 /**
  * verify_legacy_image() - Verify legacy image

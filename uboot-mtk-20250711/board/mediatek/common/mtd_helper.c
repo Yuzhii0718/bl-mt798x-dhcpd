@@ -716,6 +716,18 @@ static int write_ubi1_image(const void *data, size_t size,
 				  ii->ubi_size + ii->marker_size, true);
 }
 
+static int erase_ubi_partition(struct mtd_info *mtd)
+{
+	int ret;
+
+	ret = ubi_detach();
+	if (ret)
+		return ret;
+
+	return mtd_erase_skip_bad(mtd, 0, mtd->size, mtd->size,
+				  NULL, NULL, NULL, false);
+}
+
 static int mount_ubi(struct mtd_info *mtd, bool create)
 {
 	int ret;
@@ -726,10 +738,7 @@ static int mount_ubi(struct mtd_info *mtd, bool create)
 			cprintln(CAUTION, "*** Failed to attach UBI ***");
 			cprintln(NORMAL, "*** Rebuilding UBI ***");
 
-			ubi_detach();
-
-			ret = mtd_erase_skip_bad(mtd, 0, mtd->size, mtd->size,
-						 NULL, NULL, NULL, false);
+			ret = erase_ubi_partition(mtd);
 			if (ret)
 				return ret;
 
@@ -1051,6 +1060,15 @@ static int write_ubi2_tar_image(const void *data, size_t size,
 			      &rootfs_data, &rootfs_size);
 	if (ret)
 		return ret;
+
+	if (IS_ENABLED(CONFIG_MTK_UBI_FACTORY_ERASE)) {
+		if (!kernel_size || !rootfs_size || size > mtd->size)
+			return -EINVAL;
+
+		ret = erase_ubi_partition(mtd);
+		if (ret)
+			return ret;
+	}
 
 	ret = mount_ubi(mtd, UBI_MOUNT_RECREATE);
 	if (ret)
@@ -1777,8 +1795,20 @@ int mtd_upgrade_image(const void *data, size_t size)
 			ret = parse_image_ram(data, size, mtd->erasesize, &ii);
 
 			if (!ret && ii.type == IMAGE_UBI2 &&
-			    !IS_ENABLED(CONFIG_MTK_DUAL_BOOT))
+			    !IS_ENABLED(CONFIG_MTK_DUAL_BOOT)) {
+				if (IS_ENABLED(CONFIG_MTK_UBI_FACTORY_ERASE)) {
+					if (size > mtd->size || size % mtd->erasesize)
+						return -EINVAL;
+
+					ret = erase_ubi_partition(mtd);
+					if (ret)
+						return ret;
+
+					return mtd_write_skip_bad(mtd, 0, size, mtd->size,
+								  NULL, data, true);
+				}
 				return mtd_update_generic(mtd, data, size, true);
+			}
 
 			if (!ret && ii.type == IMAGE_TAR &&
 			    !IS_ENABLED(CONFIG_MTK_DUAL_BOOT_ITB_IMAGE)) {

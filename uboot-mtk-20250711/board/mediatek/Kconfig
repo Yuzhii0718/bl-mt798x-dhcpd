@@ -725,6 +725,16 @@ config MTK_UPGRADE_IMAGE_ROOTFS_VERIFY
 	  The rootfs hash should be embedded into the FIT image.
 	  If no such hash found, verification will fail.
 
+config MTK_UBI_FACTORY_ERASE
+	bool "Install OpenWrt UBI factory images on a clean partition"
+	depends on MTK_BOOTMENU_MTD && CMD_UBI && !MTK_DUAL_BOOT
+	depends on MTK_UPGRADE_IMAGE_VERIFY && MTK_UPGRADE_IMAGE_ROOTFS_VERIFY
+	help
+	  Use this for boards with a dedicated firmware UBI partition.
+	  Validate the kernel and rootfs in a raw OpenWrt UBI image.
+	  A clean install erases all volumes on that partition, including
+	  the existing overlay and any saved settings.
+
 config ENABLE_NAND_NMBM
 	bool "Enable NAND bad block mapping management"
 	default n

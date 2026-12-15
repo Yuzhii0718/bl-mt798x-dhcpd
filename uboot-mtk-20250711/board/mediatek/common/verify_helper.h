@@ -42,6 +42,8 @@ bool verify_image_ram(const void *data, size_t size, u32 block_size,
 
 bool verify_standalone_image_ram(const void *data, size_t size);
 
+bool verify_ubi_factory(const void *data, size_t size, u32 block, u32 page);
+
 bool read_verify_kernel(struct image_read_priv *rpriv, void *ptr, u64 addr,
 			size_t max_size, size_t *actual_size,
 			struct fit_hashes *hashes);
