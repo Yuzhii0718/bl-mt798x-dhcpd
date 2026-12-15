@@ -386,6 +386,13 @@ resolve_config_paths() {
 		exit 1
 	fi
 
+	# Some boards moved the default FIP while keeping the original
+	# offsets for the FIT and multi-layout U-Boot configurations.
+	if [[ "${VARIANT}" == ubootmod || ( "${VARIANT}" == default && "${multilayout}" == 1 ) ]] &&
+	   [ -f "${atf_cfg_default}.legacy" ]; then
+		ATF_CFG_PATH="${atf_cfg_default}.legacy"
+	fi
+
 	for file in "${ATF_CFG_PATH}" "${UBOOT_CFG_PATH}"; do
 		if [ ! -f "${file}" ]; then
 			error "${file} not found!"

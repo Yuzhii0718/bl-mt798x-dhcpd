@@ -1122,6 +1122,7 @@ dtb-$(CONFIG_ARCH_MEDIATEK) += \
 	mt7622-bananapi-bpi-r64.dtb \
 	mt7623n-bananapi-bpi-r2.dtb \
 	mt7981-rfb.dtb \
+	mt7981-tplink-wma301-v2.dtb \
 	mt7981-snfi-nand-rfb.dtb \
 	mt7981-spim-nand-rfb.dtb \
 	mt7981-spim-nor-rfb.dtb \
