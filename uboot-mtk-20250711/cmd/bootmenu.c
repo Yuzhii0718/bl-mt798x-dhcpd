@@ -655,7 +655,7 @@ cleanup:
 	return ret;
 }
 
-#ifdef CONFIG_AUTOBOOT_MENU_SHOW
+#if defined(CONFIG_AUTOBOOT_MENU_SHOW) || defined(CONFIG_MEDIATEK_BOOTMENU)
 int menu_show(int bootdelay)
 {
 	int ret;
