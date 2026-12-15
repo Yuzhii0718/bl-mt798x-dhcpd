@@ -342,10 +342,12 @@ build_one_config() {
 		make -C "${ATF_DIR}" defconfig || build_ok=0
 	fi
 	make -C "${ATF_DIR}" -f "${ATF_MKFILE}" clean \
-		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}" || build_ok=0
+		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}" \
+		CROSS_COMPILE="${TOOLCHAIN}" || build_ok=0
 	if [ "${build_ok}" = "1" ]; then
 		make -C "${ATF_DIR}" -f "${ATF_MKFILE}" all \
 			CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}" \
+			CROSS_COMPILE="${TOOLCHAIN}" \
 			-j "$(nproc)" || build_ok=0
 	fi
 	echo "======================================================================"

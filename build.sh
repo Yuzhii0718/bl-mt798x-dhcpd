@@ -506,10 +506,12 @@ build_atf() {
 	fi
 
 	make -C "${ATF_DIR}" -f "${atf_mkfile}" clean \
-		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}"
+		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}" \
+		CROSS_COMPILE="${TOOLCHAIN}"
 	rm -rf "${ATF_DIR}/build"
 	make -C "${ATF_DIR}" -f "${atf_mkfile}" "${atf_cfg_target}" \
-		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}"
+		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" CROSS_COMPILER="${TOOLCHAIN}" \
+		CROSS_COMPILE="${TOOLCHAIN}"
 
 	if [ "${FIP_COMPRESS}" = "1" ]; then
 		info "Enable FIP compression (XZ)..."
@@ -520,6 +522,7 @@ build_atf() {
 	make -C "${ATF_DIR}" -f "${atf_mkfile}" all \
 		CONFIG_CROSS_COMPILER="${TOOLCHAIN}" \
 		CROSS_COMPILER="${TOOLCHAIN}" \
+		CROSS_COMPILE="${TOOLCHAIN}" \
 		CONFIG_BL33="../${UBOOT_DIR}/u-boot.bin" \
 		BL33="../${UBOOT_DIR}/u-boot.bin" \
 		-j "$(nproc)"
