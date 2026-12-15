@@ -49,6 +49,14 @@ config WEBUI_FAILSAFE_BUILD_VARIANT
 	help
 	  Optional build variant string shown in failsafe sysinfo.
 
+config WEBUI_FAILSAFE_NMBM_UBI_INFO
+	bool "Show detected NAND and UBI sizes in the failsafe UI"
+	depends on WEBUI_FAILSAFE_UI_BOOTSTRAP && ENABLE_NAND_NMBM
+	depends on !MEDIATEK_MULTI_MTD_LAYOUT
+	help
+	  Report the physical NAND size and the actual ubi partition size
+	  for boards using one layout that grows with the NMBM device.
+
 config WEBUI_FAILSAFE_I18N
 	bool "Enable I18N dictionary (fsdata)"
 	default y
