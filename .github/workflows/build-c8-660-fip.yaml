@@ -36,7 +36,7 @@ jobs:
         run: |
           test -f uboot-mtk-20250711/configs/mt7981_c8-660_defconfig || \
             { echo "ERROR: U-Boot defconfig not found"; exit 1; }
-          test -f atf-20250711/configs/mt7981_c8-660_defconfig || \
+          test -f atf-20250711/configs-ubi/mt7981_c8-660_defconfig || \
             { echo "ERROR: ATF defconfig not found"; exit 1; }
           test -f uboot-mtk-20250711/arch/arm/dts/mt7981-c8-660.dts || \
             { echo "ERROR: U-Boot DTS not found"; exit 1; }
