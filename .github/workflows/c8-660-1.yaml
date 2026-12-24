@@ -197,19 +197,23 @@ jobs:
 
         echo "FILE_DATE=$(date +'%Y.%m.%d-%H%M')" >> $GITHUB_ENV
 
-    - name: Verify U-Boot build output
-      if: failure()
+    - name: Check FIP build prerequisites
+      if: always()
       run: |
         set -euo pipefail
         cd bl-mt798x-dhcpd
-        echo "=== Searching for u-boot binaries ==="
+        echo "=== Checking u-boot.bin ==="
         find uboot-mtk-20250711 -name "u-boot*.bin" -o -name "u-boot*.elf" 2>/dev/null | head -20 || true
-        echo "=== Listing uboot-mtk-20250711 ==="
-        ls -la uboot-mtk-20250711/ | head -40 || true
-        echo "=== Listing atf build dirs ==="
-        find atf-20250711 -maxdepth 3 -type d 2>/dev/null | head -20 || true
+        echo "=== Checking fiptool ==="
+        find atf-20250711 -name "fiptool" -type f 2>/dev/null | head -5 || true
+        which fiptool 2>/dev/null || echo "fiptool not in PATH"
         echo "=== Checking output dir ==="
-        ls -la output/ 2>/dev/null || true
+        ls -la output/ 2>/dev/null || echo "output dir empty or missing"
+        echo "=== Checking ATF build artifacts ==="
+        find atf-20250711 -name "bl31.bin" -o -name "bl2*.bin" 2>/dev/null | head -10 || true
+        echo "=== U-Boot .config key options ==="
+        grep -E "CONFIG_TARGET_MT7981|CONFIG_DEFAULT_DEVICE_TREE|CONFIG_MTDPARTS_DEFAULT" \
+          uboot-mtk-20250711/.config 2>/dev/null || echo "no .config in uboot dir"
 
     - name: Collect artifacts
       if: success()
