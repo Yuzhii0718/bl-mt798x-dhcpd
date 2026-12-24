@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0
-name: Build C8-660 FIP（修）
+name: Build C8-660 FIP
 
 on:
   workflow_dispatch:
@@ -94,15 +94,20 @@ jobs:
         sudo -E apt-get -qq install -y \
           gcc-aarch64-linux-gnu build-essential flex bison \
           libssl-dev device-tree-compiler qemu-user-binfmt \
-          nodejs npm rename tar
+          nodejs npm rename tar python3
         sudo timedatectl set-timezone "$TZ"
+
+    - name: Ensure python symlink
+      run: |
+        if ! command -v python &>/dev/null; then
+          sudo ln -s /usr/bin/python3 /usr/bin/python
+          echo "Created python -> python3 symlink"
+        fi
 
     - name: Fix ATF config path
       run: |
         set -euo pipefail
         cd bl-mt798x-dhcpd
-        ATF_DIR="atf-${FIP_VERSION_INPUT/2025/20250711}"
-        # 处理 SP1/SP2 版本目录名
         case "$FIP_VERSION_INPUT" in
           2025) ATF_DIR="atf-20250711" ;;
           SP1)  ATF_DIR="atf-20240117-bacca82a8" ;;
@@ -115,7 +120,10 @@ jobs:
              "$ATF_DIR/configs/mt7981_c8-660_defconfig"
           echo "Copied ATF config from configs-ubi to configs for $ATF_DIR"
         fi
-        ls -l "$ATF_DIR/configs/mt7981_c8-660_defconfig"
+        ls -l "$ATF_DIR/configs/mt7981_c8-660_defconfig" || {
+          echo "ERROR: ATF defconfig still missing in $ATF_DIR/configs/"
+          exit 1
+        }
 
     - name: Generate .config
       run: |
@@ -189,7 +197,22 @@ jobs:
 
         echo "FILE_DATE=$(date +'%Y.%m.%d-%H%M')" >> $GITHUB_ENV
 
+    - name: Verify U-Boot build output
+      if: failure()
+      run: |
+        set -euo pipefail
+        cd bl-mt798x-dhcpd
+        echo "=== Searching for u-boot binaries ==="
+        find uboot-mtk-20250711 -name "u-boot*.bin" -o -name "u-boot*.elf" 2>/dev/null | head -20 || true
+        echo "=== Listing uboot-mtk-20250711 ==="
+        ls -la uboot-mtk-20250711/ | head -40 || true
+        echo "=== Listing atf build dirs ==="
+        find atf-20250711 -maxdepth 3 -type d 2>/dev/null | head -20 || true
+        echo "=== Checking output dir ==="
+        ls -la output/ 2>/dev/null || true
+
     - name: Collect artifacts
+      if: success()
       run: |
         set -euo pipefail
         cd bl-mt798x-dhcpd
@@ -198,13 +221,14 @@ jobs:
         ls -lh upload/
 
     - name: Upload artifacts
+      if: success()
       uses: actions/upload-artifact@v4
       with:
         name: c8-660-fip-${{ env.FIP_VERSION_INPUT }}-${{ env.CONFIG_VARIANT }}
         path: bl-mt798x-dhcpd/upload/*
 
     - name: Publish to GitHub Release
-      if: env.UPLOAD_RELEASE == 'true'
+      if: success() && env.UPLOAD_RELEASE == 'true'
       uses: softprops/action-gh-release@v2
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
