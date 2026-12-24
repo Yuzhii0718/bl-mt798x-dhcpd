@@ -1,0 +1,70 @@
+name: Build C8-660 FIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (2025/SP1/SP2)'
+        required: false
+        default: '2025'
+      variant:
+        description: 'Variant (default/nonmbm/ubootmod)'
+        required: false
+        default: 'default'
+      build_bl2:
+        description: 'Also build BL2'
+        required: false
+        default: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu build-essential \
+            flex bison libssl-dev device-tree-compiler qemu-user-static \
+            nodejs npm
+
+      - name: Verify board config exists
+        run: |
+          test -f uboot-mtk-20250711/configs/mt7981_c8-660_defconfig || \
+            { echo "ERROR: U-Boot defconfig not found"; exit 1; }
+          test -f atf-20250711/configs/mt7981_c8-660_defconfig || \
+            { echo "ERROR: ATF defconfig not found"; exit 1; }
+          test -f uboot-mtk-20250711/arch/arm/dts/mt7981-c8-660.dts || \
+            { echo "ERROR: U-Boot DTS not found"; exit 1; }
+          echo "Board config files present"
+
+      - name: Build FIP
+        run: |
+          make BOARD=c8-660 \
+               VERSION=${{ github.event.inputs.version }} \
+               VARIANT=${{ github.event.inputs.variant }}
+
+      - name: Build BL2
+        if: ${{ github.event.inputs.build_bl2 == 'true' }}
+        run: |
+          make atf BOARD=c8-660 \
+               VERSION=${{ github.event.inputs.version }}
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          cp output/*fip*.bin out/ 2>/dev/null || true
+          cp output/*bl2*.bin out/ 2>/dev/null || true
+          cp output/*.bin out/ 2>/dev/null || true
+          ls -lh out/
+          (cd out && sha256sum * > sha256sums 2>/dev/null || true)
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: c8-660-fip-${{ github.event.inputs.version }}-${{ github.event.inputs.variant }}
+          path: out/
