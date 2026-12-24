@@ -29,7 +29,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu build-essential \
-            flex bison libssl-dev device-tree-compiler qemu-user-static \
+            flex bison libssl-dev device-tree-compiler qemu-user-binfmt \
             nodejs npm
 
       - name: Verify board config exists
