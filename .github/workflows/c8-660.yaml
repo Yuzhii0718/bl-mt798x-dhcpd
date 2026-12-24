@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: GPL-2.0
+name: Build C8-660 FIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      FIP_VERSION:
+        description: 'FIP version'
+        required: false
+        default: '2025'
+        type: choice
+        options:
+          - 2025
+          - SP1
+          - SP2
+      VARIANT:
+        description: 'Variant'
+        required: false
+        default: 'default'
+        type: choice
+        options:
+          - default
+          - nonmbm
+          - ubootmod
+      EXTRA_OPTION:
+        description: 'Layout option'
+        required: false
+        default: 'single_layout'
+        type: choice
+        options:
+          - single_layout
+          - multi_layout
+          - dis_fixed_mtdparts
+      COPY_BL2:
+        description: 'Copy BL2 to output'
+        required: false
+        default: 'true'
+        type: boolean
+      COMPRESS_FIP:
+        description: 'Compress FIP (XZ)'
+        required: false
+        default: 'false'
+        type: boolean
+      pub_release:
+        description: 'Publish to GitHub Release'
+        required: false
+        default: 'true'
+        type: boolean
+
+env:
+  TZ: Asia/Shanghai
+  BOARD: c8-660
+  FIP_VERSION_INPUT: ${{ github.event.inputs.FIP_VERSION || '2025' }}
+  CONFIG_VARIANT: ${{ github.event.inputs.VARIANT || 'default' }}
+  CONFIG_EXTRA_OPTION: ${{ github.event.inputs.EXTRA_OPTION || 'single_layout' }}
+  CONFIG_COPY_BL2: ${{ github.event.inputs.COPY_BL2 || 'true' }}
+  CONFIG_COMPRESS_FIP: ${{ github.event.inputs.COMPRESS_FIP || 'false' }}
+  UPLOAD_RELEASE: ${{ github.event.inputs.pub_release || 'true' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+    - name: Checkout source
+      run: |
+        set -euo pipefail
+        sudo mkdir -p /workdir
+        sudo chown $USER:$GROUPS /workdir
+        cd /workdir
+        git clone --depth 1 --branch master \
+          https://github.com/tuqipei/bl-mt798x-dhcpd.git bl-mt798x-dhcpd
+        SOURCE_SHA="$(git -C bl-mt798x-dhcpd rev-parse HEAD)"
+        echo "SOURCE_SHA=$SOURCE_SHA" >> "$GITHUB_ENV"
+        ln -sf /workdir/bl-mt798x-dhcpd $GITHUB_WORKSPACE/bl-mt798x-dhcpd
+
+    - name: Verify board config exists
+      run: |
+        set -euo pipefail
+        cd bl-mt798x-dhcpd
+        # 检查 ATF 配置：优先 configs/，兼容 configs-ubi/
+        if [ -f "atf-20250711/configs/mt7981_c8-660_defconfig" ]; then
+          ATF_DIR="atf-20250711/configs"
+        elif [ -f "atf-20250711/configs-ubi/mt7981_c8-660_defconfig" ]; then
+          ATF_DIR="atf-20250711/configs-ubi"
+        else
+          echo "ERROR: ATF defconfig not found in configs/ or configs-ubi/"
+          exit 1
+        fi
+        echo "ATF defconfig found: $ATF_DIR/mt7981_c8-660_defconfig"
+        test -f uboot-mtk-20250711/configs/mt7981_c8-660_defconfig || \
+          { echo "ERROR: U-Boot defconfig not found"; exit 1; }
+        test -f uboot-mtk-20250711/arch/arm/dts/mt7981-c8-660.dts || \
+          { echo "ERROR: U-Boot DTS not found"; exit 1; }
+        echo "Board config files present"
+
+    - name: Initialize build environment
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        sudo -E apt-get -qq update
+        sudo -E apt-get -qq install -y \
+          gcc-aarch64-linux-gnu build-essential flex bison \
+          libssl-dev device-tree-compiler qemu-user-binfmt \
+          nodejs npm rename tar
+        sudo timedatectl set-timezone "$TZ"
+
+    - name: Generate .config
+      run: |
+        set -euo pipefail
+        cd bl-mt798x-dhcpd
+        touch uboot-mtk-20250711/.config
+        make defconfig 2>&1 || true
+        touch .config
+
+        config_apply() {
+          local key="$1" value="$2"
+          if [ "$value" = "y" ]; then
+            sed -i "s/^# $key is not set\$/$key=y/" .config
+            grep -q "^$key=" .config || echo "$key=y" >> .config
+          elif [ "$value" = "n" ]; then
+            sed -i "s/^$key=y\$/# $key is not set/" .config
+          else
+            sed -i "s|^$key=.*|$key=$value|" .config
+            grep -q "^$key=" .config || echo "$key=$value" >> .config
+          fi
+        }
+
+        config_apply "CONFIG_BUILD_FIP" "y"
+        config_apply "CONFIG_BUILD_ATF" "n"
+        config_apply "CONFIG_BUILD_GPT" "n"
+        config_apply "CONFIG_COPY_BL2" "$([ "$CONFIG_COPY_BL2" = "true" ] && echo y || echo n)"
+
+        case "$FIP_VERSION_INPUT" in
+          2025) config_apply "CONFIG_VERSION_2025" "y" ;;
+          SP1)  config_apply "CONFIG_VERSION_SP1" "y" ;;
+          SP2)  config_apply "CONFIG_VERSION_SP2" "y" ;;
+        esac
+
+        case "$CONFIG_VARIANT" in
+          default)  config_apply "CONFIG_VARIANT_DEFAULT" "y" ;;
+          nonmbm)   config_apply "CONFIG_VARIANT_NONMBM" "y" ;;
+          ubootmod) config_apply "CONFIG_VARIANT_UBOOTMOD" "y" ;;
+        esac
+
+        case "$CONFIG_EXTRA_OPTION" in
+          multi_layout)
+            config_apply "CONFIG_MULTI_LAYOUT" "y"
+            config_apply "CONFIG_FIXED_MTDPARTS" "y"
+            ;;
+          dis_fixed_mtdparts)
+            config_apply "CONFIG_MULTI_LAYOUT" "n"
+            config_apply "CONFIG_FIXED_MTDPARTS" "n"
+            ;;
+          *)
+            config_apply "CONFIG_MULTI_LAYOUT" "n"
+            config_apply "CONFIG_FIXED_MTDPARTS" "y"
+            ;;
+        esac
+        config_apply "CONFIG_COMPRESS_FIP" "$([ "$CONFIG_COMPRESS_FIP" = "true" ] && echo y || echo n)"
+        config_apply "CONFIG_SILENT" "y"
+
+    - name: Build FIP
+      run: |
+        set -euo pipefail
+        cd bl-mt798x-dhcpd
+        mkdir -p output
+
+        case "$CONFIG_EXTRA_OPTION" in
+          multi_layout) MULTI_LAYOUT=1; FIXED_MTDPARTS=1 ;;
+          dis_fixed_mtdparts) MULTI_LAYOUT=0; FIXED_MTDPARTS=0 ;;
+          *) MULTI_LAYOUT=0; FIXED_MTDPARTS=1 ;;
+        esac
+
+        make BOARD="$BOARD" VERSION="$FIP_VERSION_INPUT" VARIANT="$CONFIG_VARIANT" \
+             MULTI_LAYOUT="$MULTI_LAYOUT" FIXED_MTDPARTS="$FIXED_MTDPARTS" build
+
+        echo "FILE_DATE=$(date +'%Y.%m.%d-%H%M')" >> $GITHUB_ENV
+
+    - name: Collect artifacts
+      run: |
+        set -euo pipefail
+        cd bl-mt798x-dhcpd
+        mkdir -p upload
+        cp -r output/* upload/ 2>/dev/null || true
+        ls -lh upload/
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: c8-660-fip-${{ env.FIP_VERSION_INPUT }}-${{ env.CONFIG_VARIANT }}
+        path: bl-mt798x-dhcpd/upload/*
+
+    - name: Publish to GitHub Release
+      if: env.UPLOAD_RELEASE == 'true'
+      uses: softprops/action-gh-release@v2
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        files: bl-mt798x-dhcpd/upload/*
+        name: c8-660-${{ env.FIP_VERSION_INPUT }}-${{ env.CONFIG_VARIANT }}-${{ env.FILE_DATE }}
+        tag_name: c8-660-${{ env.FIP_VERSION_INPUT }}-${{ env.CONFIG_VARIANT }}-${{ env.FILE_DATE }}
