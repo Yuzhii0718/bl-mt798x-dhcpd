@@ -63,6 +63,11 @@
 		clock-output-names = "clkxtal";
 	};
 
+	hwver: hwver {
+		compatible = "mediatek,hwver", "syscon";
+		reg = <0x0 0x8000000 0x0 0x1000>;
+	};
+
 	cpus {
 		#address-cells = <1>;
 		#size-cells = <0>;
@@ -72,6 +77,7 @@
 			compatible = "arm,cortex-a53";
 			reg = <0>;
 			enable-method = "psci";
+			mediatek,hwver = <&hwver>;
 		};
 
 		cpu@1 {
@@ -79,6 +85,7 @@
 			compatible = "arm,cortex-a53";
 			reg = <1>;
 			enable-method = "psci";
+			mediatek,hwver = <&hwver>;
 		};
 	};
 
