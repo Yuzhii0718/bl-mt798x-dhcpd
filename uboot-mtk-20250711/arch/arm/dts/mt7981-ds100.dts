@@ -5,7 +5,7 @@
 	interrupt-parent = <0x01>;
 	#address-cells = <0x01>;
 	#size-cells = <0x01>;
-	model = "Dinstar DS100 V3 (128/256MiB SPI-NAND)";
+	model = "Dinstar DS100 V4 (128/256MiB SPI-NAND)";
 
 	cpus {
 		#address-cells = <0x01>;
@@ -45,13 +45,13 @@
 		layout@0 {
 			label = "128m";
 			mtdids = "nmbm0=nmbm0";
-			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),120M(ubi)";
+			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),0x7280000(ubi)";
 		};
 
 		layout@1 {
 			label = "256m";
 			mtdids = "nmbm0=nmbm0";
-			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),248M(ubi)";
+			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),0xea80000(ubi)";
 		};
 	};
 
