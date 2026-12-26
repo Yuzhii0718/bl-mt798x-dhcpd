@@ -69,8 +69,7 @@ static bool failsafe_auto_reboot_enabled(void)
 	const char *val = env_get("failsafe_auto_reboot");
 
 	if (!val || !val[0])
-		return IS_ENABLED(CONFIG_WEBUI_FAILSAFE_UI_GL) ||
-		       IS_ENABLED(CONFIG_WEBUI_FAILSAFE_UI_MTK);
+		return true;
 
 	if (!strcmp(val, "1") || !strcasecmp(val, "true") ||
 	    !strcasecmp(val, "yes") || !strcasecmp(val, "on"))
@@ -154,20 +153,17 @@ static void failsafe_save_mtd_layout(void)
 		need_save = true;
 	}
 
-	if (env_get("mtdids")) {
-		env_set("mtdids", NULL);
-		need_save = true;
-	}
-
-	if (env_get("mtdparts")) {
-		env_set("mtdparts", NULL);
-		need_save = true;
-	}
-
-	if (!need_save) {
-		mtd_layout_save_pending = false;
-		return;
-	}
+	/*
+	 * Keep the mtdids/mtdparts generated for this layout.  Clearing them
+	 * here leaves the current boot session with no partitions, so a
+	 * following failsafe FIP/BL2/Factory update fails with ENODEV after a
+	 * successful firmware upgrade.  Regenerate once for the selected
+	 * layout before saving the environment.
+	 */
+	need_save = true;
+#ifdef CONFIG_MTD
+	gen_mtd_probe_devices();
+#endif
 
 	if (!env_save()) {
 		printf("httpd: saved mtd layout: %s\n", mtd_layout_label);
