@@ -291,12 +291,12 @@
 		#size-cells = <0x00>;
 		status = "okay";
 		mediatek,gmac-id = <0x00>;
-		phy-mode = "sgmii";
+		phy-mode = "2500base-x";
 		mediatek,switch = "mt7531";
 		reset-gpios = <0x0b 0x27 0x00>;
 
 		fixed-link {
-			speed = <0x3e8>;
+			speed = <0x9c4>;
 			full-duplex;
 		};
 	};
