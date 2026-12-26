@@ -5,7 +5,7 @@
 	interrupt-parent = <0x01>;
 	#address-cells = <0x01>;
 	#size-cells = <0x01>;
-	model = "Dinstar DS100 V1 (128/256MiB SPI-NAND)";
+	model = "Dinstar DS100 V2 (128/256MiB SPI-NAND)";
 
 	cpus {
 		#address-cells = <0x01>;
@@ -34,6 +34,11 @@
 	psci {
 		compatible = "arm,psci-1.0";
 		method = "smc";
+	};
+
+	topmisc: topmisc@11d10000 {
+		compatible = "mediatek,mt7981-topmisc", "syscon";
+		reg = <0x11d10000 0x10000>;
 	};
 
 	mtd-layout {
@@ -281,6 +286,7 @@
 		reset-names = "fe";
 		mediatek,ethsys = <0x09>;
 		mediatek,sgmiisys = <0x0a>;
+		mediatek,infracfg = <&topmisc>;
 		#address-cells = <0x01>;
 		#size-cells = <0x00>;
 		status = "okay";
