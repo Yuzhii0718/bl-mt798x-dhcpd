@@ -5,7 +5,7 @@
 	interrupt-parent = <0x01>;
 	#address-cells = <0x01>;
 	#size-cells = <0x01>;
-	model = "Dinstar DS100 (128/256MiB SPI-NAND)";
+	model = "Dinstar DS100 V1 (128/256MiB SPI-NAND)";
 
 	cpus {
 		#address-cells = <0x01>;
