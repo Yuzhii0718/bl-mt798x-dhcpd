@@ -43,12 +43,18 @@
 
 	mtd-layout {
 		layout@0 {
+			label = "64m";
+			mtdids = "nmbm0=nmbm0";
+			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),0x4000000(ubi)";
+		};
+
+		layout@1 {
 			label = "128m";
 			mtdids = "nmbm0=nmbm0";
 			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),0x7280000(ubi)";
 		};
 
-		layout@1 {
+		layout@2 {
 			label = "256m";
 			mtdids = "nmbm0=nmbm0";
 			mtdparts = "nmbm0:1024k(bl2),512k(u-boot-env),2048k(factory),2048k(fip),0xea80000(ubi)";

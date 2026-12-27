@@ -68,8 +68,13 @@ static bool failsafe_auto_reboot_enabled(void)
 {
 	const char *val = env_get("failsafe_auto_reboot");
 
+	/*
+	 * DS100 patch: 默认升级完不自动重启，留在 failsafe，
+	 * 由用户手动断电/按复位或在网页里点重启。
+	 * 想在 env 里恢复老行为：setenv failsafe_auto_reboot 1
+	 */
 	if (!val || !val[0])
-		return true;
+		return false;
 
 	if (!strcmp(val, "1") || !strcasecmp(val, "true") ||
 	    !strcasecmp(val, "yes") || !strcasecmp(val, "on"))

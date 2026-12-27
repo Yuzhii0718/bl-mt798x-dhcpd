@@ -148,6 +148,7 @@ void board_mtdparts_default(const char **mtdids, const char **mtdparts)
 	const char *sysupgrade_rootfs_ubipart = NULL;
 	const char *cmdline = NULL;
 	const char *custom_parts = NULL;
+	const char *fallback_label;
 	ofnode layout_node;
 
 	layout_label = get_mtd_layout_label();
@@ -159,6 +160,30 @@ void board_mtdparts_default(const char **mtdids, const char **mtdparts)
 			layout_node = ofnode_get_mtd_layout("default");
 	} else {
 		layout_node = ofnode_get_mtd_layout(layout_label);
+
+		/*
+		 * Fall back to the first layout node when the requested label
+		 * does not exist in the device tree (for example after
+		 * 'env default -a' cleared mtd_layout, or when an unknown label
+		 * is saved). Without a layout node no partition gets created at
+		 * all, and every FIP/BL2/Factory update then fails with -ENODEV
+		 * ("MTD partition 'fip' not found").
+		 */
+		if (!ofnode_valid(layout_node)) {
+			layout_node = ofnode_get_default_mtd_layout();
+			if (ofnode_valid(layout_node)) {
+				fallback_label =
+					ofnode_read_string(layout_node, "label");
+				if (fallback_label && fallback_label[0]) {
+					printf("MTD layout: '%s' not found, falling back to '%s'\n",
+					       layout_label, fallback_label);
+					layout_label = fallback_label;
+					env_set(MTD_LAYOUT_ENV, fallback_label);
+					env_set(MTD_LAYOUT_ENV_LEGACY,
+						fallback_label);
+				}
+			}
+		}
 	}
 
 	if (ofnode_valid(layout_node)) {

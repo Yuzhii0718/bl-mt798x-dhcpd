@@ -37,6 +37,7 @@
 #include <u-boot/schedule.h>
 #include <vsprintf.h>
 #include <failsafe/fw_type.h>
+#include <failsafe/cprint.h>
 
 #include "../board/mediatek/common/boot_helper.h"
 #include <failsafe/internal.h>
@@ -390,9 +391,22 @@ static int do_httpd(struct cmd_tbl *cmdtp, int flag, int argc,
 						     upload_size,
 						     (ulong)upload_data);
 		} else {
-			failsafe_log(FAILSAFE_LOG_INFO, "system", "reboot.auto",
-				     "Auto reboot after upgrade");
-			do_reset(NULL, 0, 0, NULL);
+			/*
+			 * DS100 patch: 刷写完固件不再 do_reset()。
+			 * 打印提示后重新进入 failsafe，等用户手动重启。
+			 */
+			failsafe_log(FAILSAFE_LOG_INFO, "system",
+				     "reboot.auto.skipped",
+				     "Auto reboot after upgrade skipped, staying in failsafe");
+			printf("\n");
+			printf(COLOR_SUCCESS
+			       "*** Firmware upgrade finished - auto reboot disabled ***"
+			       COLOR_NORMAL "\n");
+			printf("*** Power-cycle or press reset, or use the web reboot button ***\n\n");
+			auto_action_pending = false;
+			reboot_pending = false;
+			boot_system_pending = false;
+			return do_httpd(cmdtp, flag, argc, argv);
 		}
 	} else if (reboot_pending) {
 		/*
